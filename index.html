@@ -642,13 +642,6 @@
     width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;
     background:rgba(20,32,44,.42);color:#fff;font-size:24px;line-height:1;
     align-items:center;justify-content:center;transition:background .15s,opacity .2s}
-  .peNavBtn:active{background:rgba(20,32,44,.68)}
-  .peNavBtn[disabled]{opacity:.25}
-  #peNavPrev{left:10px}
-  #peNavNext{right:10px}
-  #peNavCount{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:14;
-    display:none;padding:3px 11px;border-radius:20px;font-size:12px;font-weight:700;
-    background:rgba(20,32,44,.42);color:#fff}
   body.pe-gallery .peNavBtn,body.pe-gallery #peNavCount{display:flex}
   #photoModal.viewer-chrome-hidden .peNavBtn,
   #photoModal.viewer-chrome-hidden #peNavCount{opacity:0;pointer-events:none}
@@ -1002,7 +995,7 @@
   #photoModal{z-index:110}
   #photoModal .peBox{position:relative;width:min(1180px,96vw);height:min(900px,94dvh);max-width:none;max-height:none;padding:0;gap:0;overflow:hidden}
   #photoModal .peHead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex:none;z-index:4}
-  #photoModal .peHead b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.peHead .sp{flex:1}
+  #photoModal .peHead b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #photoModal .peBack{min-width:40px;justify-content:center;font-size:18px;padding-left:10px;padding-right:10px}
   #photoModal .peViewEdit{display:none;min-width:76px;justify-content:center}
   #photoModal .peBody{display:grid;grid-template-columns:minmax(0,1fr) 310px;min-height:0;flex:1}
@@ -1044,8 +1037,6 @@
     box-shadow:0 9px 26px rgba(0,0,0,.42);font-size:22px;line-height:1;touch-action:none;
     user-select:none;-webkit-user-select:none;cursor:grab;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
     transition:left .18s ease,right .18s ease,top .18s ease,opacity .22s ease,transform .18s ease}
-  #peFloatEdit:active{cursor:grabbing;transform:scale(.97)}
-  #peFloatEdit.idle{opacity:.58;transform:scale(.94)}
   #photoModal.viewer-mode #peFloatEdit{display:flex}
 
   /* Gallery-like viewer: true full screen, black background, minimal overlay bar. */
@@ -1068,8 +1059,6 @@
   /* v2.47: viewer enhancement is display-only; source pixels and saved files stay unchanged. */
   #peViewerTone{position:fixed;z-index:123;left:50%;bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));transform:translateX(-50%);display:none;align-items:center;gap:4px;padding:4px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(8,10,13,.48);box-shadow:0 6px 24px rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:opacity .22s ease,transform .22s ease}
   #photoModal.viewer-mode #peViewerTone{display:flex}
-  #peViewerTone button{border:0;border-radius:999px;min-height:38px;padding:7px 14px;background:transparent;color:rgba(255,255,255,.82);font:600 12.5px/1.1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap}
-  #peViewerTone button.active{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
   #photoModal.viewer-mode .peHead,#photoModal.viewer-mode #peFloatEdit{transition:opacity .22s ease,transform .22s ease}
   #photoModal.viewer-mode.viewer-chrome-hidden .peHead,#photoModal.viewer-mode.viewer-chrome-hidden #peFloatEdit,#photoModal.viewer-mode.viewer-chrome-hidden #peViewerTone{opacity:0!important;pointer-events:none!important}
   #photoModal.viewer-mode.viewer-chrome-hidden #peViewerTone{transform:translateX(-50%) translateY(8px)}
@@ -1578,12 +1567,6 @@
   #photoModal:not(.viewer-mode) .peHead{background:radial-gradient(120% 220% at 0% 0%,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 55%),linear-gradient(100deg,#2f8bff 0%,#4f7bff 45%,#7b5cff 100%);border:0;color:#fff;box-shadow:0 4px 18px rgba(79,123,255,.35);gap:8px;padding:8px 10px}
   #photoModal:not(.viewer-mode) .peHead b{color:#fff;font-size:16px}
   #photoModal:not(.viewer-mode) .peHead .peBack{background:rgba(255,255,255,.22);border:0;color:#fff;width:40px;height:40px;border-radius:12px}
-  .peNewHead{align-items:center;gap:6px}
-  .peHB{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.22);color:#fff;font-size:18px;display:grid;place-items:center;cursor:pointer;padding:0}
-  .peHB[disabled]{opacity:.4;cursor:default}
-  .peHB.on{background:rgba(255,255,255,.45)}
-  .peSaveBtn{height:40px;padding:0 14px;border-radius:12px;border:0;background:#fff;color:#5b3fe0;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;box-shadow:0 4px 14px rgba(30,40,120,.28)}
-  #peHeadSub{display:block;font-size:11.5px;font-weight:500;opacity:.85}
   #photoModal:not(.viewer-mode) .peBody{display:block;position:relative;grid-template-columns:none;background:#e8ecf8}
   #photoModal:not(.viewer-mode) .peStage{height:100%;background:#e8ecf8;position:relative}
   #photoModal:not(.viewer-mode) .peToolbar,#photoModal:not(.viewer-mode) .peFoot{display:none!important}
@@ -1592,25 +1575,13 @@
   #photoModal:not(.viewer-mode) #photoCanvas.peCut{background:linear-gradient(45deg,#cfd5e6 25%,transparent 25%,transparent 75%,#cfd5e6 75%),linear-gradient(45deg,#cfd5e6 25%,transparent 25%,transparent 75%,#cfd5e6 75%);background-size:18px 18px;background-position:0 0,9px 9px;background-color:#fff}
   /* thanh dưới */
   #photoModal:not(.viewer-mode) .peNew#peBar{display:flex}
-  #peBar{background:#fff;border-top:1px solid var(--ln);padding:6px 4px max(6px,env(safe-area-inset-bottom));gap:2px;flex:none;z-index:6}
-  #peBar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border:0;background:none;border-radius:12px;color:var(--mu);font-size:11px;font-weight:600;min-width:0;cursor:pointer;font-family:inherit}
-  #peBar button i{font-style:normal;font-size:22px;line-height:1}
-  #peBar button.on{background:linear-gradient(180deg,#efeaff,#e6ecff);color:var(--pu)}
   /* nút nổi phóng to/thu nhỏ */
   #photoModal:not(.viewer-mode) .peNew#peZoomCol{display:flex}
-  #peZoomCol{position:absolute;right:10px;top:12px;flex-direction:column;gap:8px;z-index:8;transition:opacity .15s}
-  #peZoomCol button{width:42px;height:42px;border-radius:12px;border:0;background:linear-gradient(135deg,#4f8bff,#7b5cff);color:#fff;font-size:18px;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer;padding:0;touch-action:none}
   #photoModal.pe-drawing #peZoomCol{opacity:.2;pointer-events:none}
   #photoModal.pe-drawing #peMini,#photoModal.pe-drawing #peSaveMenu{opacity:.25;pointer-events:none}
   /* bảng nổi */
   #photoModal:not(.viewer-mode) .peSide{position:absolute;left:10px;right:10px;bottom:10px;max-height:46%;z-index:7;background:rgba(255,255,255,.97);border:1px solid rgba(255,255,255,.7);border-radius:22px;box-shadow:0 14px 44px rgba(26,43,109,.34);padding:0;gap:0;overflow:hidden;display:none;flex-direction:column}
   #photoModal:not(.viewer-mode).pe-open .peSide{display:flex}
-  .peSideHd{display:flex;align-items:center;gap:8px;padding:14px 14px 6px;position:relative;flex:none}
-  .peSideHd::before{content:"";position:absolute;left:50%;top:6px;transform:translateX(-50%);width:40px;height:4px;border-radius:9px;background:#d3d9ec}
-  .peSideHd b{flex:1;font-size:16px;color:var(--ink)}
-  .peSideScroll{overflow:auto;padding:4px 14px 10px;display:flex;flex-direction:column;gap:12px;min-height:0;flex:1}
-  .peSideFt{display:flex;gap:10px;padding:8px 14px 10px;border-top:1px solid var(--ln);flex:none}
-  .peSideFt button{flex:1;height:44px;border-radius:12px;border:0;background:linear-gradient(100deg,var(--pu),var(--bl));color:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
   #photoModal:not(.viewer-mode) .peSide .peGroup{display:none;border:0;padding:0;background:transparent;gap:10px}
   #photoModal:not(.viewer-mode) .peSide .peGroup.on{display:flex}
   #photoModal:not(.viewer-mode) .peSide .peGroup>h4{display:none}
@@ -1625,39 +1596,10 @@
   #photoModal:not(.viewer-mode) .peSide .peBtns button,#photoModal:not(.viewer-mode) .peSide button.sm{border-radius:12px}
   /* tiêu đề nhỏ trong bảng */
   .peLbl{font-size:12.5px;font-weight:700;color:var(--ink);margin:0 0 6px;display:block}
-  .peGrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .peGrid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .peGrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .peTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 4px;min-height:62px;border-radius:12px;border:1.5px solid var(--ln);background:#fff;color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit;line-height:1.2;text-align:center}
-  .peTile i{font-style:normal;font-size:20px}
-  .peTile.on,.peTile.peToolOn{border-color:var(--pu);background:#f0ecff;color:var(--pu)}
-  .peTile[disabled]{opacity:.45}
-  .peDots{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-  .peDots b{width:30px;height:30px;border-radius:99px;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--ln);cursor:pointer;display:block}
-  .peDots b.on{box-shadow:0 0 0 2.5px var(--pu)}
-  .peDots input[type=color]{width:34px;height:30px;padding:0;border:0;background:none}
-  .peLines{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .peLines div,.peHeads div{height:38px;border-radius:10px;border:1.5px solid var(--ln);display:grid;place-items:center;font-size:19px;letter-spacing:2px;cursor:pointer;background:#fff}
-  .peHeads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .peLines div.on,.peHeads div.on{border-color:var(--pu);background:#f0ecff}
   #photoModal:not(.viewer-mode) .peSide .peRangeRow{grid-template-columns:104px minmax(80px,1fr) 44px}
   #photoModal:not(.viewer-mode) .peSide input[type=range]{accent-color:var(--pu)}
-  .peChips{display:flex;gap:6px;flex-wrap:wrap}
-  .peChip{padding:8px 12px;border-radius:99px;border:1.5px solid var(--ln);background:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--ink)}
-  .peChip.on{border-color:var(--pu);background:#f0ecff;color:var(--pu)}
-  .peFilters{display:flex;gap:8px;overflow:auto}
-  .peFilters div{flex:1;min-width:58px;text-align:center;font-size:11px;font-weight:600;color:var(--mu);cursor:pointer}
-  .peFilters span{display:block;height:64px;border-radius:10px;margin-bottom:4px;background:linear-gradient(135deg,#9aa7b8,#c9ccd0)}
-  .peFilters div.on{color:var(--pu)}.peFilters div.on span{box-shadow:0 0 0 2.5px var(--pu)}
   /* thẻ xoá nền */
   .peStepBox{border:1px solid var(--ln);border-radius:14px;padding:11px;display:flex;flex-direction:column;gap:9px}
-  .peStepBox h5{margin:0;font-size:13px;display:flex;gap:8px;align-items:center}
-  .peStepBox h5 i{font-style:normal;width:22px;height:22px;border-radius:99px;background:linear-gradient(135deg,var(--pu),var(--bl));color:#fff;font-size:12px;display:grid;place-items:center}
-  .peOpt{display:flex!important;gap:10px;align-items:center;padding:9px 10px;border:1.5px solid var(--ln);border-radius:12px;background:#fff;text-align:left;width:100%;flex:none!important;justify-content:flex-start!important}
-  .peOpt .ic{font-size:22px;flex:none}.peOpt b{display:block;font-size:13.5px;color:var(--ink)}.peOpt small{display:block;font-size:11.5px;color:var(--mu);font-weight:400}
-  .peOpt.on{border-color:var(--pu);background:#f0ecff}
-  .peGreen{background:#16a06a!important;border-color:#16a06a!important;color:#fff!important;font-weight:700}
-  .peNote{font-size:12px;color:#12724c;background:#e8f8f1;border-radius:10px;padding:8px 10px}
   /* switch cho các ô bật/tắt trong tab Thông tin */
   #photoModal:not(.viewer-mode) .peSide .peGroup[data-tab=info] input[type=checkbox]{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:99px;background:#cdd3e6;position:relative;flex:none;cursor:pointer;margin:0;transition:.15s}
   #photoModal:not(.viewer-mode) .peSide .peGroup[data-tab=info] input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:99px;background:#fff;transition:.15s}
@@ -1666,54 +1608,20 @@
   /* thanh công cụ thu gọn khi đang vẽ */
   #photoModal:not(.viewer-mode) .peNew#peMini{display:none}
   #photoModal:not(.viewer-mode):not(.pe-open).pe-minimode .peNew#peMini{display:block}
-  #peMini{position:absolute;left:10px;right:10px;bottom:10px;z-index:7;background:rgba(255,255,255,.97);border-radius:18px;border:1px solid rgba(255,255,255,.7);box-shadow:0 14px 44px rgba(26,43,109,.34);padding:8px 8px 6px;transition:opacity .15s}
-  .peMiniRow{display:flex;align-items:center;gap:5px}
-  .peMiniRow button{width:34px;height:36px;border-radius:10px;border:0;background:#f1f3fb;font-size:16px;display:grid;place-items:center;flex:none;padding:0;cursor:pointer}
-  .peMiniRow button.on{background:linear-gradient(135deg,#6c4bf4,#2f6bff);color:#fff}
-  .peMiniRow button.up{background:#e9e4ff;color:#6c4bf4;font-weight:800}
-  .peMiniRow .dot{width:26px;height:26px;border-radius:99px;border:3px solid #fff;box-shadow:0 0 0 2px #6c4bf4;flex:none;cursor:pointer}
-  .peMiniRow input[type=range]{flex:1;min-width:30px;accent-color:#6c4bf4}
-  .peMiniCap{font-size:11.5px;color:var(--mu);text-align:center;margin-top:5px}
   /* menu Lưu */
   #peSaveMenu{position:absolute;right:10px;top:60px;width:300px;max-width:calc(100% - 20px);background:#fff;border:1px solid var(--ln);border-radius:14px;box-shadow:0 12px 40px rgba(20,30,50,.28);padding:8px;z-index:30;display:none}
-  #peSaveMenu.on{display:block}
-  #peSaveMenu h6{margin:6px 10px;font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
-  #peSaveMenu .mi{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;width:100%;border:0;background:none;text-align:left;cursor:pointer;font-family:inherit;color:var(--ink)}
-  #peSaveMenu .mi:hover{background:#f3f5f9}
-  #peSaveMenu .mi i{font-style:normal;font-size:20px;width:28px;text-align:center}
-  #peSaveMenu .mi b{display:block;font-size:14px}#peSaveMenu .mi span{font-size:12px;color:var(--mu)}
-  #peSaveMenu .mi.hl{background:#f0ecff}
-  #peSaveMenu .mi[disabled]{opacity:.45;cursor:default}
   /* thông báo ngắn */
   #peToast{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:86%;background:rgba(26,43,109,.88);color:#fff;border-radius:99px;padding:7px 14px;font-size:12.5px;font-weight:600;z-index:9;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center}
-  #peToast.on{opacity:1}
   /* lưới "Tất cả công cụ" */
   #peAll{position:absolute;inset:0;z-index:40;background:#f3f5fc;display:none;flex-direction:column}
-  #peAll.on{display:flex}
-  #peAll .hd{display:flex;align-items:center;gap:10px;padding:0 12px;height:60px;background:#fff;border-bottom:1px solid var(--ln);flex:none}
-  #peAll .hd b{flex:1;text-align:center;font-size:17px;margin-right:40px;color:var(--ink)}
-  #peAll .hd button{width:40px;height:40px;border-radius:12px;border:0;background:#eef1fb;font-size:18px;cursor:pointer}
-  #peAll .bd{flex:1;overflow:auto;padding:14px}
-  .peTiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .peBig{border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;gap:4px;min-height:112px;border:0;text-align:left;cursor:pointer;font-family:inherit;color:var(--ink)}
-  .peBig i{font-style:normal;font-size:30px}.peBig b{font-size:14.5px}.peBig span{font-size:11.5px;color:#46506e}
-  .peBig.t1{background:#fde6ee}.peBig.t2{background:#e3ecff}.peBig.t3{background:#dcf5e8}.peBig.t4{background:#ebe5ff}.peBig.t5{background:#dff2ff}.peBig.t6{background:#fff0dc}.peBig.t7{background:#e6f7ee}.peBig.t8{background:#eceff7}
   /* khung cắt */
   #peCropBox{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(20,28,60,.55);z-index:5;display:none;touch-action:none;cursor:move}
-  #peCropBox.on{display:block}
-  #peCropBox i{position:absolute;width:26px;height:26px;border:4px solid #fff;touch-action:none}
-  #peCropBox i[data-h=nw]{left:-6px;top:-6px;border-right:0;border-bottom:0;cursor:nwse-resize}
-  #peCropBox i[data-h=ne]{right:-6px;top:-6px;border-left:0;border-bottom:0;cursor:nesw-resize}
-  #peCropBox i[data-h=sw]{left:-6px;bottom:-6px;border-right:0;border-top:0;cursor:nesw-resize}
-  #peCropBox i[data-h=se]{right:-6px;bottom:-6px;border-left:0;border-top:0;cursor:nwse-resize}
-  #peCropBox::before{content:"";position:absolute;inset:0;background:linear-gradient(to right,transparent 33.2%,rgba(255,255,255,.5) 33.3%,transparent 33.5%,transparent 66.5%,rgba(255,255,255,.5) 66.6%,transparent 66.8%),linear-gradient(to bottom,transparent 33.2%,rgba(255,255,255,.5) 33.3%,transparent 33.5%,transparent 66.5%,rgba(255,255,255,.5) 66.6%,transparent 66.8%);pointer-events:none}
   #photoModal:not(.viewer-mode) #photoCanvas.pen-mode{cursor:crosshair}
   /* Máy tính: bảng nổi ở góc phải */
   @media (min-width:900px){
     #photoModal:not(.viewer-mode) .peBox{height:min(860px,94dvh)}
     #photoModal:not(.viewer-mode) .peSide{left:auto;right:16px;top:16px;bottom:16px;width:360px;max-height:none}
     #photoModal:not(.viewer-mode) #peMini{left:50%;right:auto;transform:translateX(-50%);width:520px}
-    #peZoomCol{right:392px}
     #photoModal:not(.viewer-mode):not(.pe-open) #peZoomCol{right:14px}
   }
   @media (max-width:760px){
@@ -2129,116 +2037,7 @@ show();setTimeout(show,1500);try{new MutationObserver(sync).observe(document.doc
 <hr/>
 <button data-cmd="del">✕  Xóa trang đã chọn</button>
 </div>
-<div aria-hidden="true" class="mback" id="photoModal">
-<div aria-label="Chỉnh ảnh" aria-modal="true" class="mbox peBox" role="dialog">
-<div class="peHead"><button aria-label="Quay lại" class="sm peBack" id="peClose" title="Quay lại">←</button><b id="peHeadTitle">📷 Chỉnh ảnh · chèn ảnh · vị trí · ngày giờ</b><span class="sp"></span></div>
-<div class="peBody">
-<div class="peStage">
-<button aria-label="Ảnh trước" class="peNavBtn" id="peNavPrev" type="button">‹</button>
-<button aria-label="Ảnh sau" class="peNavBtn" id="peNavNext" type="button">›</button>
-<span id="peNavCount"></span>
-<div class="peToolbar">
-<button class="sm primary" id="peOpen">📂 Mở ảnh</button>
-<button class="sm" id="peCamera">📸 Chụp ảnh</button>
-<button class="sm" id="pePen" title="Vẽ trực tiếp lên ảnh">✏️ Bút vẽ</button>
-<button class="sm" id="peTextTool" title="Chạm vào ảnh để đặt chữ">T Chữ</button>
-<button class="sm" id="peArrowTool" title="Kéo để vẽ mũi tên">↗ Mũi tên</button>
-<button class="sm" id="peEllTool" title="Kéo để khoanh vùng">◯ Khoanh</button>
-<button class="sm" id="peNumTool" title="Chạm để đánh số thứ tự">① Số</button>
-<button class="sm" id="peSelectTool" title="Chọn/di chuyển ảnh con">↖ Chọn</button>
-<button class="sm" id="peUndoMark" title="Hoàn tác nét vẽ/chữ gần nhất">↶ Hoàn tác</button>
-<button class="sm" id="peAdd">＋ Ảnh con</button>
-<button class="sm" id="peSmaller" title="Thu nhỏ ảnh con">− Ảnh con</button>
-<button class="sm" id="peLarger" title="Phóng to ảnh con">＋ Ảnh con</button>
-<button class="sm" id="peRot" title="Xoay ảnh con 15°">⟳ 15°</button>
-<button class="sm" id="peBg" title="Xóa nền ảnh con đang chọn">✨ Xóa nền</button>
-<button class="sm" id="peBgStrong" title="Xóa nền mạnh hơn cho ảnh con đang chọn">✨ Mạnh hơn</button>
-<button class="sm" id="peBgInk" title="Tách nền giấy cho chữ ký hoặc con dấu">✍️ Chữ ký</button>
-<button class="sm" id="peBgRestore" title="Khôi phục ảnh con gốc">↺ Khôi phục</button>
-<button class="sm" id="peLayerSave" title="Lưu riêng ảnh con đang chọn (PNG nền trong suốt)">💾 Lưu ảnh con</button>
-<button class="sm peDanger" id="peDel" title="Xóa ảnh con đang chọn">🗑</button>
-</div>
-<div id="photoCanvasWrap"><canvas id="photoCanvas"></canvas><div id="photoEmpty">Mở một ảnh từ điện thoại hoặc máy tính để bắt đầu.<br/>Ảnh được xử lý cục bộ trên thiết bị.</div></div>
-</div>
-<aside class="peSide">
-<div class="peGroup" id="peDrawGroup">
-<h4>✏️ Vẽ &amp; viết chữ</h4>
-<label>Màu <input class="peColor" id="peDrawColor" type="color" value="#e63329"/></label>
-<div class="peRangeRow"><span>Độ dày bút</span><input id="pePenSize" max="48" min="1" type="range" value="8"/><span class="peRangeVal" id="pePenSizeVal">8</span></div>
-<input class="peTextInput" id="peTextValue" placeholder="Nhập chữ rồi chọn T Chữ và chạm lên ảnh" type="text"/>
-<div class="peRangeRow"><span>Cỡ chữ</span><input id="peTextSize" max="140" min="16" type="range" value="48"/><span class="peRangeVal" id="peTextSizeVal">48</span></div>
-<div class="peBtns"><button class="sm" id="pePenSide">✏️ Bút vẽ</button><button class="sm" id="peTextSide">T Chữ</button><button class="sm" id="peSelectSide">↖ Chọn</button></div>
-<div class="peBtns"><button class="sm" id="peArrowSide">↗ Mũi tên</button><button class="sm" id="peEllSide">◯ Khoanh</button><button class="sm" id="peNumSide">① Số</button></div>
-<div class="peHint">Bút vẽ: kéo ngón tay/chuột trên ảnh. Chữ: nhập nội dung, chọn <b>T Chữ</b>, sau đó chạm vị trí muốn đặt chữ.</div>
-</div>
-<div class="peGroup" id="peBaseBgGroup">
-<h4>✨ Xóa nền ảnh chính</h4>
-<div class="peBtns"><button class="sm" id="peBaseBg">✨ Xóa nền</button><button class="sm" id="peBaseBgStrong">✨ Mạnh hơn</button><button class="sm" id="peBaseBgInk">✍️ Chữ ký</button><button class="sm" disabled id="peBaseBgRestore">↺ Khôi phục</button></div>
-<div class="peBtns"><button class="sm" id="peBaseRegion">🎯 Chọn vùng xoá / giữ</button></div>
-<div class="peBtns"><button class="sm primary" id="peSaveCut">💾 Lưu PNG nền trong suốt</button></div>
-<div class="peHint">Xóa nền ảnh chính rồi lưu PNG để có ảnh nền trong suốt (JPG sẽ tô nền trắng).</div>
-</div>
-<div class="peGroup" id="peColorGroup">
-<h4>🎨 Màu sắc ảnh</h4>
-<div class="peRangeRow"><span>Độ sáng</span><input id="peBrightness" max="100" min="-100" type="range" value="0"/><span class="peRangeVal" id="peBrightnessVal">0</span></div>
-<div class="peRangeRow"><span>Tương phản</span><input id="peContrast" max="100" min="-100" type="range" value="0"/><span class="peRangeVal" id="peContrastVal">0</span></div>
-<div class="peRangeRow"><span>Bão hòa</span><input id="peSaturation" max="100" min="-100" type="range" value="0"/><span class="peRangeVal" id="peSaturationVal">0</span></div>
-<div class="peRangeRow"><span>Tông màu</span><input id="peHue" max="180" min="-180" type="range" value="0"/><span class="peRangeVal" id="peHueVal">0°</span></div>
-<div class="peBtns"><button class="sm" id="peColorReset">↺ Màu gốc</button></div>
-</div>
-<div class="peGroup">
-<h4>Ngày &amp; giờ chụp</h4>
-<label><input checked="" id="peDateOn" type="checkbox"/> Hiển thị ngày giờ</label>
-<input id="peDate" type="datetime-local"/>
-<label>Vị trí ngày giờ<select id="peDatePos"><option value="tl">Trên trái</option><option value="tc">Trên giữa</option><option value="tr">Trên phải</option><option value="cl">Giữa trái</option><option value="cc">Chính giữa</option><option value="cr">Giữa phải</option><option value="bl">Dưới trái</option><option value="bc">Dưới giữa</option><option selected="" value="br">Dưới phải</option></select></label>
-<div class="peBtns"><button class="sm" id="peDateExif">Lấy từ ảnh</button><button class="sm" id="peDateNow">Bây giờ</button></div>
-</div>
-<div class="peGroup">
-<h4>Vị trí</h4>
-<label><input id="peLocOn" type="checkbox"/> Hiển thị vị trí</label>
-<input id="peLoc" placeholder="Ví dụ: Nghi Sơn, Thanh Hóa hoặc 19.33, 105.78" type="text"/>
-<label>Vị trí địa điểm<select id="peLocPos"><option value="tl">Trên trái</option><option value="tc">Trên giữa</option><option value="tr">Trên phải</option><option value="cl">Giữa trái</option><option value="cc">Chính giữa</option><option value="cr">Giữa phải</option><option selected="" value="bl">Dưới trái</option><option value="bc">Dưới giữa</option><option value="br">Dưới phải</option></select></label>
-<label>Địa điểm nhanh<select id="peLocPreset"><option value="">Chọn địa điểm lưu sẵn…</option><option value="Nghi Sơn, Thanh Hóa">DDC - Nghi Sơn</option><option value="Văn Giang, Hưng Yên">Văn Giang, Hưng Yên</option><option value="Vũng Tàu">Vũng Tàu</option></select></label>
-<div class="peBtns"><button class="sm" id="peLocExif">GPS trong ảnh</button><button class="sm" id="peLocNow">GPS hiện tại (tùy chọn)</button></div>
-<label><input id="peGeoOn" type="checkbox"/> Tự lấy tên địa điểm từ GPS EXIF (cần mạng/native)</label>
-<div class="peBtns"><button class="sm" id="peGeoBtn">Tra tên địa điểm từ GPS EXIF</button></div>
-<div class="peMeta" id="peGpsMeta">GPS EXIF được đọc cục bộ. Tra tên địa điểm chỉ chạy khi bạn bật hoặc bấm nút; nếu bridge native dùng dịch vụ mạng, tọa độ có thể được gửi tới nhà cung cấp geocode.</div>
-</div>
-<div class="peGroup">
-<h4>🔤 Font &amp; màu thông tin</h4>
-<label>Font chữ<select id="peStampFont"><option selected="" value='"Segoe UI",Arial,sans-serif'>Segoe UI</option><option value="Arial,sans-serif">Arial</option><option value='"Times New Roman",serif'>Times New Roman</option><option value="Georgia,serif">Georgia</option><option value='"Courier New",monospace'>Courier New</option><option value="system-ui,sans-serif">System</option></select></label>
-<label>Độ đậm<select id="peStampWeight"><option value="400">Thường</option><option selected="" value="600">Đậm vừa</option><option value="700">Đậm</option></select></label>
-<label>Cỡ chữ <input id="peStampSize" max="96" min="18" type="range" value="34"/></label>
-<div class="peColorLine"><label>Màu chữ</label><input class="peColor" id="peStampColor" type="color" value="#ffffff"/></div>
-<div class="peColorLine"><label>Màu nền</label><input class="peColor" id="peStampBgColor" type="color" value="#000000"/></div>
-<label>Độ đậm nền <input id="peStampBg" max="95" min="0" type="range" value="48"/></label>
-<label><input checked="" id="peStampShadow" type="checkbox"/> Bóng chữ</label>
-</div>
-<div class="peGroup" id="peTimemarkGroup">
-<h4>🕒 Tem hiện trường</h4>
-<label><input checked="" id="peTmOn" type="checkbox"/> Tem kiểu Timemark (nhãn + giờ)</label>
-<label><input checked="" id="peTmView" type="checkbox"/> Hiện tem khi xem ảnh</label>
-<label>Nhãn đầu<input id="peTmLabel" type="text" placeholder="DDC - NS"/></label>
-<label>Dòng thông tin<input id="peTmFoot" type="text" placeholder="Thông tin ảnh · EasyPDF"/></label>
-<div class="peColorLine"><label>Màu chip giờ</label><input class="peColor" id="peTmColor" type="color" value="#1f97d6"/></div>
-<div class="peMeta">Khi bật tem, ngày và vị trí được gộp vào một thẻ ở góc trên-trái; ghi chú vẫn giữ riêng.</div>
-</div>
-<div class="peGroup">
-<h4>Ghi chú thêm</h4>
-<input id="peNote" placeholder="Tên công trình, hạng mục, ghi chú…" type="text"/>
-<label>Vị trí ghi chú<select id="peNotePos"><option value="tl">Trên trái</option><option selected="" value="tc">Trên giữa</option><option value="tr">Trên phải</option><option value="cl">Giữa trái</option><option value="cc">Chính giữa</option><option value="cr">Giữa phải</option><option value="bl">Dưới trái</option><option value="bc">Dưới giữa</option><option value="br">Dưới phải</option></select></label>
-<div class="peMeta" id="peSourceMeta">Chưa mở ảnh.</div>
-</div>
-</aside>
-</div>
-<div class="peFoot"><span class="msg" id="peMsg">Kéo ảnh con để di chuyển; kéo ô vuông góc phải dưới để đổi kích thước.</span><button class="sm" id="peSaveJpg">Lưu JPG</button><button class="sm" id="peSavePng">Lưu PNG</button><button class="primary sm" id="peToPdf">Chèn vào PDF</button></div>
-</div>
-<div id="peViewerTone" role="group" aria-label="Chế độ hiển thị ảnh"><button id="peToneOriginal" type="button">Gốc</button><button id="peToneNatural" type="button" class="active">✨ Tự nhiên</button></div>
-<button aria-label="Chỉnh sửa ảnh" id="peFloatEdit" title="Chỉnh sửa ảnh — chạm để mở, kéo để di chuyển" type="button">✎</button>
-</div>
-<input accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,image/svg+xml,image/tiff,image/heic,image/heif,image/x-icon,.jpg,.jpeg,.jpe,.jfif,.png,.webp,.gif,.bmp,.avif,.svg,.tif,.tiff,.heic,.heif,.ico" multiple="" id="peBaseInput" type="file"/>
-<input accept="image/*" capture="environment" id="peCameraInput" type="file"/>
-<input accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,image/svg+xml,image/tiff,image/heic,image/heif,image/x-icon,.jpg,.jpeg,.jpe,.jfif,.png,.webp,.gif,.bmp,.avif,.svg,.tif,.tiff,.heic,.heif,.ico" id="peOverlayInput" type="file"/>
+
 <input accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" id="annoImgInput" type="file"/>
 <input accept=".pdf,application/pdf,.dwg,.dxf,.ifc,.ifczip,.glb,.gltf,.stl,.obj,.step,.stp,.fbx" id="fileInput" type="file"/>
 <input accept="application/pdf,image/*,.pdf,.png,.jpg,.jpeg,.jpe,.jfif,.webp,.gif,.bmp,.avif,.svg,.ico,.heic,.heif,.tif,.tiff" id="mergeInput" multiple="" type="file"/>

@@ -10,7 +10,7 @@ Trình xem/sửa PDF, Word, Excel, PowerPoint, ảnh, bản vẽ DWG/DXF và mô
 ## Cấu trúc
 - `index.html` — trang chính (kèm nút tải bản Android trên Google Play)
 - `app-01.js … app-19.js` — mã phần mềm, nạp theo thứ tự trong `index.html`
-- `lib-*.js`, `pdf.worker.js`, `mammoth.js`, `xlsx.js`, `html2canvas.js`, `jsqr.js`, `qrcode.js` — thư viện bên thứ ba
+- `lib-*.js`, `pdf.worker.js`, `xlsx.js` (chỉ nạp khi nhập Excel/CSV cho nhãn QR), `jsqr.js`, `qrcode.js` — thư viện bên thứ ba
 - `ocr-*.js`, `vie.traineddata.gz` — nhận dạng chữ (OCR)
 - `ifc/` — trình xem 3D (IFC, GLB, STL, OBJ, FBX, STEP)
 - `cad/` — trình xem bản vẽ DWG/DXF

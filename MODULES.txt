@@ -35,12 +35,6 @@ app-04.js  100 KB
       Tab & đóng
       HẾT Android incoming/default-file router
       HẾT KHỐI WORD / EXCEL
-app-05.js  103 KB
-      v2.87: VẼ HÌNH BẰNG SVG
-      v2.87: BIỂU ĐỒ (cột/thanh, đường, vùng, tròn/vành khuyên)
-app-06.js  138 KB
-      HẾT KHỐI SỬA TÀI LIỆU
-      HẾT v2.94 EXCEL GIỐNG BẢN GỐC
 app-07.js  104 KB
       HẾT v3.06 EXCEL TRÊN ĐIỆN THOẠI
       HẾT v2.94 WORD GIỐNG BẢN GỐC
