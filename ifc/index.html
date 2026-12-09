@@ -64,8 +64,41 @@ button { font-family:inherit; }
 #sel-chip.show { display:block; }
 #sel-name { display:block; font-size:13px; font-weight:700; color:#93c5fd; white-space:nowrap; overflow:hidden;
   text-overflow:ellipsis; margin-bottom:7px; }
-.sel-row { display:flex; gap:6px; }
-.sel-row button { flex:1; padding:9px 2px; font-size:12px; background:var(--panel2); color:var(--txt);
+.sel-row { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+.sel-row::-webkit-scrollbar { display:none; }
+#data-tabs { overflow-x:auto; scrollbar-width:none; white-space:nowrap; }
+#data-tabs::-webkit-scrollbar { display:none; }
+#data-tabs button { flex:0 0 auto; }
+.d-h { font-size:12.5px; font-weight:700; color:#93c5fd; margin:12px 0 6px; }
+.f-list { display:flex; flex-direction:column; gap:4px; }
+.f-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:var(--panel2); font-size:13px; min-height:40px; }
+.f-row input[type=checkbox] { width:20px; height:20px; flex:0 0 auto; }
+.f-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.f-n { color:var(--mut); font-variant-numeric:tabular-nums; }
+.f-dot { width:12px; height:12px; border-radius:50%; flex:0 0 auto; border:1px solid var(--line); }
+.v-inp { flex:1; min-width:0; padding:9px 10px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:13px; }
+#clipbox-bar { position:fixed; left:8px; right:8px; bottom:calc(104px + env(safe-area-inset-bottom)); z-index:34; display:none; align-items:center; gap:8px; padding:7px 10px; border-radius:14px;
+  border:1px solid var(--amber); background:var(--panel); color:var(--txt); font-size:12.5px; font-weight:700; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+#clipbox-bar.show { display:flex; }
+#clipbox-slider { flex:1; min-width:0; height:30px; }
+#clipbox-val { min-width:54px; text-align:right; font-variant-numeric:tabular-nums; color:var(--mut); font-weight:600; }
+#clipbox-off { padding:8px 10px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:12px; }
+#qr-ui { position:fixed; inset:0; z-index:82; background:#000; display:none; }
+#qr-ui.show { display:block; }
+#qr-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#qr-frame { position:absolute; left:50%; top:45%; width:64vw; height:64vw; max-width:320px; max-height:320px; transform:translate(-50%,-50%); border:3px solid #fcd34d; border-radius:18px; box-shadow:0 0 0 100vmax rgba(0,0,0,.45); }
+#qr-hint { position:absolute; left:0; right:0; bottom:calc(96px + env(safe-area-inset-bottom)); text-align:center; color:#fff; font-size:14px; font-weight:600; padding:0 16px; }
+#qr-cancel { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(28px + env(safe-area-inset-bottom)); padding:13px 26px; border-radius:24px; border:0; background:#fff; color:#0f172a; font-size:15px; font-weight:700; }
+#shot-ui { position:fixed; inset:0; z-index:80; background:#0b1220; display:none; flex-direction:column; }
+#shot-ui.show { display:flex; }
+#shot-canvas { flex:1; min-height:0; width:100%; object-fit:contain; touch-action:none; background:#0b1220; }
+#shot-bar { padding:8px 10px calc(10px + env(safe-area-inset-bottom)); background:#0f172a; border-top:1px solid #334155; }
+#shot-note { width:100%; box-sizing:border-box; padding:10px; border-radius:9px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:14px; margin-bottom:8px; }
+.shot-row { display:flex; gap:6px; }
+.shot-row button { flex:1; padding:11px 4px; font-size:12.5px; border-radius:9px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; white-space:nowrap; }
+.shot-row button.on { border-color:#f59e0b; color:#fcd34d; }
+.shot-row button.pri { background:#2563eb; border-color:#2563eb; color:#fff; font-weight:700; }
+.sel-row button { flex:1 0 auto; padding:9px 10px; font-size:12px; background:var(--panel2); color:var(--txt);
   border:1px solid var(--line); border-radius:9px; white-space:nowrap; }
 .sel-row button:active { border-color:var(--blue); }
 #chip-clear { flex:0 0 42px; font-size:14px; }
@@ -222,6 +255,103 @@ body.embed #ddc-back { display:flex; position:fixed; left:8px; top:calc(6px + en
   font-size:24px; font-weight:700; line-height:1; padding:0 0 3px; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 body.embed #ddc-back:active { filter:brightness(.9); }
 body.embed #topbar { padding-left:56px; }
+/* ── v3.02: biểu tượng nét + nút ⌂ + thanh trên gọn hơn khi nhúng ── */
+.tb-btn svg, .tool-btn svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+#ddc-home { display:none; }
+body.embed #ddc-home { display:flex; position:fixed; left:54px; top:calc(6px + env(safe-area-inset-top)); z-index:60; width:40px; height:40px;
+  align-items:center; justify-content:center; border:1px solid var(--line); border-radius:11px; background:rgba(30,41,59,.88); color:var(--txt); padding:0; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+body.light.embed #ddc-home, body.embed.light #ddc-home { background:rgba(255,255,255,.93); color:#334155; }
+#ddc-home svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+body.embed #topbar { padding-left:102px; gap:4px; }
+body.embed .tb-btn { width:36px; }
+/* ── v3.02 đợt 2: panel dữ liệu cấu kiện ── */
+#data-panel { max-height:78vh; }
+#data-tabs { display:flex; gap:6px; padding:8px 12px; overflow-x:auto; border-bottom:1px solid var(--line); }
+#data-tabs button { flex:0 0 auto; padding:8px 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:12.5px; }
+#data-tabs button.on { border-color:var(--blue); color:#93c5fd; box-shadow:0 0 0 1px var(--blue) inset; }
+#data-status { display:none; align-items:center; gap:8px; padding:8px 14px; font-size:12.5px; color:#fcd34d; }
+#data-status.err { color:#fca5a5; }
+#data-body { overflow-y:auto; padding:9px 14px 16px; }
+.d-btn { padding:9px 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:12.5px; }
+.d-btn.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+.d-btn.on { border-color:var(--blue); color:#93c5fd; }
+.d-btn.stop { margin-left:auto; }
+.d-input { width:100%; padding:9px 11px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); margin-bottom:8px; font-size:13px; }
+.d-row { border-bottom:1px solid var(--line); }
+.d-rowhead { display:flex; align-items:center; gap:6px; padding:6px 0; }
+.d-rowhead .tg { flex:0 0 34px; padding:7px 0; }
+.d-lab { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; cursor:pointer; }
+.d-lab b { font-size:13px; word-break:break-word; } .d-lab span { font-size:11.5px; color:var(--mut); }
+.d-part { padding:6px 8px 6px 44px; font-size:12px; color:var(--mut); cursor:pointer; word-break:break-word; }
+.d-sum, .d-note { font-size:11.5px; color:var(--mut); line-height:1.5; margin:6px 0; }
+.d-note.warn { color:#fcd34d; }
+.d-seg { display:flex; gap:6px; margin-bottom:8px; } .d-seg .d-btn { flex:1; }
+.d-wrap { overflow-x:auto; }
+.d-tbl { border-collapse:collapse; width:100%; font-size:12px; }
+.d-tbl th { text-align:left; color:var(--mut); font-weight:700; padding:6px 5px; border-bottom:1px solid var(--line); vertical-align:bottom; }
+.d-tbl td { padding:6px 5px; border-bottom:1px solid #27354d; }
+.d-tbl td.num, .d-tbl th:nth-child(n+3) { text-align:right; white-space:nowrap; }
+.d-tbl tr.clk { cursor:pointer; } .d-tbl tr.tot td { font-weight:800; }
+.d-act { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.d-leg { display:flex; align-items:center; gap:9px; padding:8px 2px; border-bottom:1px solid #27354d; font-size:13px; cursor:pointer; }
+.d-leg i { width:18px; height:18px; border-radius:5px; flex:0 0 auto; } .d-leg span { flex:1; word-break:break-word; }
+body.light .d-tbl td, body.light .d-leg { border-bottom-color:#e2e8f0; }
+
+/* ═══ v3.15: NGĂN XẾP Ở ĐÁY MÀN HÌNH ═══ */
+#dock{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:35;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-height:calc(100dvh - 130px);}
+#dock>*{pointer-events:auto;position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;z-index:auto!important;margin:0!important;flex:0 0 auto}
+#dock>#measure-hint{align-self:center;max-width:100%;white-space:normal;text-align:center}
+body.meas #sel-chip{display:none!important}
+#zoom-btns{bottom:calc(max(110px, var(--dock-h,0px) + 22px) + env(safe-area-inset-bottom))}
+body.coordshow #toast{top:calc(118px + env(safe-area-inset-top))}
+.sel-row{display:flex;flex-wrap:wrap;gap:6px;overflow:visible}
+.sel-row button{flex:1 1 auto;min-width:0;padding:10px 6px;font-size:12px;white-space:nowrap}
+#chip-more,#chip-clear{flex:0 0 auto;min-width:42px}
+#chip-more{font-weight:800;letter-spacing:1px}
+#sel-more{display:none;position:absolute;right:8px;bottom:calc(100% + 6px);z-index:3;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 32px);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+#sel-more.show{display:flex}
+#sel-more button{padding:11px 13px;font-size:13px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;white-space:nowrap}
+#mode-bar.show{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:5px;overflow:visible;padding:7px}
+#snap-bar.show{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr)) 40px 40px;gap:5px;overflow:visible;padding:8px}
+#mode-bar .snap-chip,#snap-bar .snap-chip{padding:9px 3px;font-size:11.5px;white-space:normal;line-height:1.2;min-height:40px;text-align:center;display:flex;align-items:center;justify-content:center}
+#snap-undo,#snap-clear{padding:9px 0!important}
+#section-ui{padding:8px 10px}
+#data-tabs{flex-wrap:wrap!important;overflow:visible!important;white-space:normal!important;gap:6px}
+#data-tabs button{flex:1 1 auto!important}
+@media (max-width:380px){#mode-bar .snap-chip,#snap-bar .snap-chip{font-size:10.5px}.sel-row button{padding:10px 4px;font-size:11.5px}#chip-more,#chip-clear{min-width:36px}}
+@media (orientation:landscape) and (max-height:520px){
+  #toolcol{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;width:104px}
+  #dock{right:124px}
+  #zoom-btns{flex-direction:row}
+  .pop{right:120px}
+}
+body.tc2 #toolcol{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;width:104px}
+body.tc2 .pop{right:120px}
+/* toast + thanh toạ độ: không phủ lên cột nút bên phải */
+#toast,#coord-bar{left:8px!important;transform:none!important;max-width:calc(100vw - 72px)!important}
+#toast{transform:translateY(-8px)!important}
+#toast.show{transform:translateY(0)!important}
+body.tc2 #toast,body.tc2 #coord-bar{max-width:calc(100vw - 128px)!important}
+@media (orientation:landscape) and (max-height:520px){#toast,#coord-bar{max-width:calc(100vw - 128px)!important}}
+/* v3.17: mô hình 3D ngoài IFC — ẩn các chức năng chỉ có nghĩa với dữ liệu IFC; tuỳ chọn đơn vị / trục đứng / độ mịn */
+body.m3d #chip-sum, body.m3d #chip-status, body.m3d #btn-export-lite, body.m3d #data-tabs [data-tab=filter], body.m3d #data-tabs [data-tab=status] { display:none !important; }
+#m3d-set { display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+body.m3d-loose #m3d-set, body.m3d-step #m3d-set { display:block; }
+.m3d-row { display:none; align-items:center; gap:6px; margin:6px 0; font-size:12.5px; }
+.m3d-row span { flex:1 1 auto; }
+.m3d-row button { padding:8px 11px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:12.5px; }
+.m3d-row button.on { border-color:var(--blue); color:#93c5fd; box-shadow:0 0 0 1px var(--blue) inset; }
+#settings-pop { max-height:calc(100vh - 90px); overflow-y:auto; }
+#u-set button { padding:9px 6px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:12.5px; }
+#u-set button.on { border-color:var(--blue); color:#93c5fd; font-weight:700; box-shadow:0 0 0 1px var(--blue) inset; }
+#u-quick { display:none; position:fixed; right:12px; bottom:290px; z-index:30; padding:9px 12px; border-radius:12px; border:1.5px solid var(--amber); background:var(--panel); color:#fcd34d; font-size:13px; font-weight:700; }
+#u-quick.show { display:block; }
+body.light #u-quick { color:#92400e; }
+.u-g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.u-gn { display:flex; flex-wrap:wrap; gap:6px; }
+.u-gn button { flex:1 1 auto; min-width:44px; }
+.u-l { font-size:12px; color:var(--mut); margin:9px 0 4px; }
+body.m3d-loose .m3d-row[data-k=unit], body.m3d-loose .m3d-row[data-k=up], body.m3d-step .m3d-row[data-k=stepq], body.m3d-step .m3d-row[data-k=stepsmall], body.m3d-step .m3d-row[data-k=stepkind] { display:flex; }
 </style>
 </head>
 <body>
@@ -229,32 +359,35 @@ body.embed #topbar { padding-left:56px; }
 <div id="viewer-container"></div>
 
 <!-- Thanh trên -->
-<button id="ddc-back" type="button" aria-label="Về Easy PDF" title="Về Easy PDF">‹</button>
+<button id="ddc-back" type="button" aria-label="Quay lại" title="Quay lại (đóng bảng đang mở, hết thì về Easy PDF)">‹</button>
+<button id="ddc-home" type="button" aria-label="Về màn hình chính Easy PDF" title="Về màn hình chính Easy PDF"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h5v-6h3v6h5V10"/></svg></button>
 <div id="topbar">
   <span id="file-name"></span>
-  <button class="tb-btn" id="file-btn-container">📄</button>
-  <button class="tb-btn" id="scan-btn-container">📂</button>
-  <button class="tb-btn" id="btn-theme">🌙</button>
+  <button class="tb-btn" id="file-btn-container" aria-label="Mở tệp IFC"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17.5h4"/></svg></button>
+  <button class="tb-btn" id="scan-btn-container" aria-label="Quét file IFC"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+  <button class="tb-btn" id="btn-theme" aria-label="Sáng / tối"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
   <button class="tb-btn" id="btn-lang">EN</button>
-  <button class="tb-btn on" id="btn-grid">▦</button>
-  <button class="tb-btn" id="btn-settings">⚙️</button>
+  <button class="tb-btn on" id="btn-grid" aria-label="Lưới nền"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></button>
+  <button class="tb-btn" id="btn-settings" aria-label="Cài đặt"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
 </div>
 
 <!-- Cột công cụ phải -->
 <div id="toolcol">
-  <button class="tool-btn" id="btn-fit">🎯</button>
-  <button class="tool-btn" id="btn-views">🧭</button>
-  <button class="tool-btn" id="btn-measure">📏</button>
-  <button class="tool-btn" id="btn-section">✂️</button>
+  <button class="tool-btn" id="btn-fit" aria-label="Thu vào khung"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/></svg></button>
+  <button class="tool-btn" id="btn-views" aria-label="Hướng nhìn"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg></button>
+  <button class="tool-btn" id="btn-measure" aria-label="Đo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
+  <button class="tool-btn" id="btn-section" aria-label="Mặt cắt"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5 20 18M8 16.5 20 6"/></svg></button>
   <button class="tool-btn" id="btn-selmode">ĐƠN</button>
-  <button class="tool-btn" id="btn-search">🔎</button>
-  <button class="tool-btn" id="btn-showall">👁️</button>
+  <button class="tool-btn" id="btn-search" aria-label="Tìm cấu kiện"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+  <button class="tool-btn" id="btn-data" aria-label="Dữ liệu cấu kiện"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V11M12 20V4M19 20v-6"/><path d="M3 20h18"/></svg></button>
+  <button class="tool-btn" id="btn-shot" aria-label="Chụp ảnh góc nhìn" title="Chụp ảnh góc nhìn + ghi chú"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
+  <button class="tool-btn" id="btn-showall" aria-label="Hiện tất cả"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
 
 <!-- Nút zoom -->
 <div id="zoom-btns">
   <button class="tool-btn" id="btn-zoom-in">＋</button>
-  <button class="tool-btn" id="btn-zoom-mode">🎯</button>
+  <button class="tool-btn" id="btn-zoom-mode" aria-label="Chế độ zoom"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/></svg></button>
   <button class="tool-btn" id="btn-zoom-out">−</button>
 </div>
 
@@ -268,6 +401,7 @@ body.embed #topbar { padding-left:56px; }
   <div class="view-chip" data-view="right" data-i18n="vRight">Phải</div>
 </div>
 
+<button id="u-quick" aria-label="Unit">📐</button>
 <!-- Popup cài đặt -->
 <div class="pop" id="settings-pop">
   <label id="lbl-zoom">Tốc độ zoom</label><span id="zoom-val">100%</span>
@@ -278,39 +412,46 @@ body.embed #topbar { padding-left:56px; }
   <label id="lbl-res">Độ nét hiển thị</label><span id="res-val" style="float:right; color:#93c5fd; font-weight:700; font-size:13px;">100%</span>
   <input type="range" id="res-slider" min="50" max="100" step="5" value="100" style="width:100%; margin:10px 0 4px; accent-color:var(--blue);">
   <div id="lbl-res-hint" style="font-size:11px; color:var(--mut); line-height:1.45;">Mô hình lớn bị giật/lag → hạ xuống, GPU nhẹ hơn nhiều</div>
-</div>
-
-<!-- Chip lựa chọn -->
-<div id="sel-chip">
-  <span id="sel-name"></span>
-  <div class="sel-row">
-    <button id="chip-props">ℹ️ Thuộc tính</button>
-    <button id="chip-zoomsel">🔍 Zoom</button>
-    <button id="chip-hide">Ẩn</button>
-    <button id="chip-isolate">Cô lập</button>
-    <button id="chip-clear">✕</button>
+  <!-- v3.23: Đơn vị đo -->
+  <div style="height:1px; background:var(--line); margin:12px 0 10px;"></div>
+  <div id="u-set">
+    <div id="u-title" style="font-weight:700;font-size:14px;margin-bottom:6px">Đơn vị đo</div>
+    <div class="u-g2"><button data-p="mm" id="u-p-mm">Mét · mm</button><button data-p="m" id="u-p-m">Mét · m</button><button data-p="ftin" id="u-p-ftin">Mỹ · ft-in</button><button data-p="in" id="u-p-in">Mỹ · inch</button></div>
+    <div class="u-l" id="u-len-l">Chiều dài</div>
+    <div class="u-gn"><button data-l="auto" id="u-auto">Tự động</button><button data-l="mm">mm</button><button data-l="cm">cm</button><button data-l="m">m</button><button data-l="in">in</button><button data-l="ft">ft</button><button data-l="ftin">ft-in</button></div>
+    <div class="u-l" id="u-mass-l">Khối lượng</div>
+    <div class="u-gn"><button data-m="kg">kg</button><button data-m="lb">lb</button><button data-m="t" id="u-t">tấn</button></div>
+    <div id="u-note" style="font-size:11px;color:var(--mut);line-height:1.45;margin-top:8px"></div>
+  </div>
+  <!-- v3.17: tuỳ chọn cho mô hình STL / OBJ / STEP đang mở (đổi là dựng lại mô hình) -->
+  <div id="m3d-set">
+    <div class="m3d-row" data-k="unit" data-d="auto"><span data-i18n="m3dUnit">Đơn vị tệp STL/OBJ</span><button data-v="auto" data-i18n="m3dAuto">Tự đoán</button><button data-v="mm">mm</button><button data-v="m">m</button></div>
+    <div class="m3d-row" data-k="up" data-d="z"><span data-i18n="m3dUp">Trục đứng</span><button data-v="z">Z</button><button data-v="y">Y</button></div>
+    <div class="m3d-row" data-k="stepq" data-d="stepq"><span data-i18n="m3dStepQ">Độ mịn STEP</span><button data-v="xlow" data-i18n="m3dXLow">Rất thô</button><button data-v="low" data-i18n="m3dLow">Thô</button><button data-v="mid" data-i18n="m3dMid">Vừa</button><button data-v="high" data-i18n="m3dHigh">Mịn</button></div>
+    <div class="m3d-row" data-k="stepsmall" data-d="show"><span data-i18n="m3dStepSmall">Bu lông, ốc vít (STEP)</span><button data-v="show" data-i18n="m3dShow">Hiện</button><button data-v="hide" data-i18n="m3dHide">Ẩn</button></div>
+    <div class="m3d-row" data-k="stepkind" data-d="off"><span data-i18n="m3dStepKind">Tô màu theo loại (STEP)</span><button data-v="off" data-i18n="m3dOff">Tắt</button><button data-v="on" data-i18n="m3dOn">Bật</button></div>
   </div>
 </div>
 
-<!-- Hộp thoại mở file nặng theo mức -->
-<div id="heavy-backdrop"></div>
-<div id="heavy-panel">
-  <h3 id="heavy-title">⚙️ File lớn — chọn cách mở</h3>
-  <div id="heavy-sub"></div>
-  <button class="heavy-opt" id="heavy-0">🔓 Mở ĐẦY ĐỦ</button>
-  <button class="heavy-opt rec" id="heavy-1">① Ẩn bu lông &amp; mối hàn (khuyên dùng)</button>
-  <label class="lite-row" style="margin-top:9px;font-size:12.5px;"><input type="checkbox" id="heavy-noprops"><i></i> <span id="lbl-heavy-noprops">Bỏ kho thuộc tính (nhẹ RAM nhất)</span></label>
+<!-- Chip lựa chọn -->
+<!-- v3.15: NGĂN XẾP Ở ĐÁY — các khối xếp chồng theo thứ tự, không khối nào đè khối khác -->
+<div id="dock">
+<div id="clipbox-bar"><span id="clipbox-lbl">⬚ Hộp cắt</span><input type="range" id="clipbox-slider" min="0" max="100" value="26"><span id="clipbox-val"></span><button id="clipbox-off">✕ Tắt</button></div>
+<div id="section-ui">
+  <button class="snap-chip" id="sec-pick">⬚ Chọn mặt cắt</button>
+  <button class="snap-chip" id="sec-flip" title="Đảo phía giữ lại">⇅</button>
+  <button class="snap-chip" id="sec-horiz" title="Trở về cắt ngang">↕</button>
+  <input type="range" id="section-slider" min="0" max="1000" value="500">
+  <span id="section-val">50%</span>
 </div>
-
-<!-- Kiểu đo: 2 điểm / điểm–cạnh / điểm–mặt -->
+<div id="measure-hint">Chọn kiểu bắt điểm rồi chạm 2 điểm để đo</div>
 <div id="mode-bar">
   <button class="snap-chip on" id="mode-pp" data-mmode="pp">📏 2 điểm</button>
   <button class="snap-chip" id="mode-pl" data-mmode="pl">⟂ Điểm–Cạnh</button>
   <button class="snap-chip" id="mode-pf" data-mmode="pf">⟂ Điểm–Mặt</button>
   <button class="snap-chip" id="mode-bc" data-mmode="bc">🔩 Tâm BL</button>
+  <button class="snap-chip" id="mode-ang" data-mmode="ang">∠ Góc</button>
 </div>
-
-<!-- Thanh bắt điểm đo -->
 <div id="snap-bar">
   <button class="snap-chip on" id="snap-vertex" data-snap="vertex">📍 Đỉnh</button>
   <button class="snap-chip" id="snap-edge" data-snap="edge">╱ Cạnh</button>
@@ -320,24 +461,47 @@ body.embed #topbar { padding-left:56px; }
   <button class="snap-chip" id="snap-undo">↩️</button>
   <button class="snap-chip" id="snap-clear">🗑️</button>
 </div>
-<div id="measure-hint">Chọn kiểu bắt điểm rồi chạm 2 điểm để đo</div>
+<div id="sel-chip">
+  <span id="sel-name"></span>
+  <div class="sel-row">
+    <button id="chip-props">ℹ️ Thuộc tính</button>
+    <button id="chip-zoomsel">🔍 Zoom</button>
+    <button id="chip-hide">Ẩn</button>
+    <button id="chip-isolate">Cô lập</button>
+    <button id="chip-more" aria-haspopup="true" aria-expanded="false" title="Thêm">⋯</button>
+    <button id="chip-clear" aria-label="Bỏ chọn">✕</button>
+  </div>
+  <div id="sel-more">
+    <button id="chip-bolts" style="display:none">🔩 Bu lông</button>
+    <button id="chip-sum" title="Tổng khối lượng lựa chọn">Σ kg</button>
+    <button id="chip-status" title="Trạng thái lắp dựng">🚦 Trạng thái</button>
+    <button id="chip-box" title="Hộp cắt quanh lựa chọn">⬚ Hộp cắt</button>
+  </div>
+</div>
+</div>
+<!-- Hộp thoại mở file nặng theo mức -->
+<div id="heavy-backdrop"></div>
+<div id="heavy-panel">
+  <h3 id="heavy-title">⚙️ File lớn — chọn cách mở</h3>
+  <div id="heavy-sub"></div>
+  <button class="heavy-opt" id="heavy-0">🔓 Mở ĐẦY ĐỦ</button>
+  <button class="heavy-opt rec" id="heavy-1">① Ẩn bu lông &amp; mối hàn (khuyên dùng)</button>
+  <button class="heavy-opt" id="heavy-2">② Chỉ khung chính</button>
+  <label class="lite-row" style="margin-top:9px;font-size:12.5px;"><input type="checkbox" id="heavy-noprops"><i></i> <span id="lbl-heavy-noprops">Bỏ kho thuộc tính (nhẹ RAM nhất)</span></label>
+</div>
+
+<!-- Kiểu đo: 2 điểm / điểm–cạnh / điểm–mặt -->
+<!-- Thanh bắt điểm đo -->
 <div id="coord-bar"></div>
 
 <!-- Mặt cắt -->
-<div id="section-ui">
-  <button class="snap-chip" id="sec-pick">⬚ Chọn mặt cắt</button>
-  <button class="snap-chip" id="sec-flip" title="Đảo phía giữ lại">⇅</button>
-  <button class="snap-chip" id="sec-horiz" title="Trở về cắt ngang">↕</button>
-  <input type="range" id="section-slider" min="0" max="1000" value="500">
-  <span id="section-val">50%</span>
-</div>
-
 <div id="toast"></div>
 
 <!-- Loading -->
 <div id="loading">
   <div class="spinner"></div>
   <div id="loading-text">Đang xử lý mô hình...</div>
+  <button id="loading-stop" hidden style="padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel,#1e293b);color:var(--txt);font-size:13px">⏹ Dừng · xem phần đã dựng</button>
 </div>
 
 <!-- Màn hình chờ -->
@@ -357,6 +521,33 @@ body.embed #topbar { padding-left:56px; }
   <div id="prop-body"></div>
 </div>
 
+<!-- v3.02: Panel dữ liệu cấu kiện (cây cụm · thống kê · tô màu · phép đo) -->
+<div id="qr-ui"><video id="qr-video" playsinline muted></video><div id="qr-frame"></div><div id="qr-hint"></div><button id="qr-cancel">✕ Hủy</button></div>
+<div id="shot-ui">
+  <canvas id="shot-canvas"></canvas>
+  <div id="shot-bar">
+    <input id="shot-note" type="text" maxlength="70" placeholder="Ghi chú (tên cấu kiện, vấn đề…)">
+    <div class="shot-row">
+      <button id="shot-pen" class="on">✏️ Bút</button><button id="shot-arrow">➚ Mũi tên</button><button id="shot-undo">↩</button>
+      <button id="shot-save" class="pri">💾 Lưu ảnh</button><button id="shot-close">✕</button>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="data-panel">
+  <div class="sheet-head"><b id="data-title">Dữ liệu cấu kiện</b><button class="x-btn" id="data-close">✕</button></div>
+  <div id="data-tabs">
+    <button data-tab="tree" data-vi="Cây cụm" data-en="Assemblies">Cây cụm</button>
+    <button data-tab="stats" data-vi="Thống kê" data-en="Statistics">Thống kê</button>
+    <button data-tab="color" data-vi="Tô màu" data-en="Colour">Tô màu</button>
+    <button data-tab="measure" data-vi="Phép đo" data-en="Measurements">Phép đo</button>
+    <button data-tab="filter" data-vi="Lọc" data-en="Filter">Lọc</button>
+    <button data-tab="status" data-vi="Trạng thái" data-en="Status">Trạng thái</button>
+    <button data-tab="views" data-vi="Góc nhìn" data-en="Views">Góc nhìn</button>
+  </div>
+  <div id="data-status"></div>
+  <div id="data-body"></div>
+</div>
+
 <!-- Panel tìm kiếm -->
 <div class="backdrop" id="search-backdrop"></div>
 <div class="sheet" id="search-panel">
@@ -367,6 +558,7 @@ body.embed #topbar { padding-left:56px; }
     <div class="search-btns">
       <button id="search-run">🔍 Tìm &amp; làm nổi bật</button>
       <button id="search-clearbtn">Hiện lại bình thường</button>
+      <button id="search-qr">📷 Quét QR</button>
     </div>
     <div id="search-result"></div>
   </div>
@@ -385,6 +577,8 @@ body.embed #topbar { padding-left:56px; }
 <input type="file" id="dir-input" webkitdirectory directory style="display:none">
 <input type="file" id="multi-input" multiple style="display:none">
 
-<script type="module" src="./app.js"></script>
+<script src="./i18n-pt.js?v=327"></script>
+<script src="./i18n-x.js?v=327"></script>
+<script type="module" src="./app.js?v=431"></script>
 </body>
 </html>

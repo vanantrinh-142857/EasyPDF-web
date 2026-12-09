@@ -1,5 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // IFC Viewer 3D v2.8.3 (APK) — DDC NS · Engine: @thatopen/components 2.3 (Fragments)
+// EasyPDF 3.06: chế độ ② KHUNG CHÍNH cho file rất nặng — quét file 2 lượt: lượt 1 lập đồ thị tham chiếu +
+//         khối lượng (NetWeight/NetVolume) từng cấu kiện; lượt 2 chỉ đưa vào wasm cấu kiện ≥ FRAME_MIN_KG cùng
+//         hình học/định vị MÀ CHÚNG THẬT SỰ DÙNG. Bu lông, chi tiết nhỏ và hình học mồ côi bị khóa, không nạp.
 // v2.8.3: (1) SỬA nút lưới — getter grid.visible của engine hỏng (đọc three.visible mà
 //         setter add/remove khỏi scene) khiến nhấn lần 2 không hiện lại lưới; nay tự theo
 //         dõi trạng thái. (2) SỬA bảng thuộc tính mất ở chế độ nhẹ — nay vẫn gói CẤU KIỆN
@@ -41,11 +44,15 @@
 // Cấu kiện lặp dùng chung hình học (InstancedMesh) → RAM thấp hơn nhiều lần
 // so với kiến trúc web-ifc-three cũ (mỗi bản sao một khối hình riêng).
 // ═══════════════════════════════════════════════════════════════════════════
-import { THREE, OBC, OBF, WEBIFC } from './libs/obc/obc.js';
+// ?v=…: đổi mỗi bản để WebView không dùng bản cũ còn trong bộ nhớ đệm (vỏ Android gửi Cache-Control 1 năm)
+import { THREE, OBC, OBF, WEBIFC, FRAG_GROUP, FRAG } from './libs/obc/obc.js?v=317a';
+import * as FI from './fastifc.js?v=317a';
+import * as M3 from './mesh3d.js?v=431'; // v3.17: mô hình 3D ngoài IFC (GLB/glTF, STL, OBJ, STEP) + .ifczip // v3.10: bộ đọc nhanh IFC dạng mặt lưới (file rất nặng trên điện thoại)
 
 // v2.90: chạy NHÚNG trong EasyPDF trên điện thoại Android thì dùng chế độ ĐIỆN THOẠI (trần RAM wasm 1,375 GB,
 // hỏi cách mở file nặng, cờ chống crash, hạ độ nét khi xoay...) dù EasyPDF không có cầu nối AndroidIFC.
-const EMBED_PHONE = (() => { try { return new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window && /Android/i.test(navigator.userAgent); } catch (e) { return false; } })();
+// v2.95: iPhone/iPad (Safari) cũng dùng chế độ ĐIỆN THOẠI — Safari tự tải lại trang khi hết RAM nên cần cùng các biện pháp bảo vệ.
+const EMBED_PHONE = (() => { try { return new URLSearchParams(location.search).get('embed') === '1' && window.parent !== window && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)); } catch (e) { return false; } })();
 const IS_PC = !window.AndroidIFC && !EMBED_PHONE; // bản web máy tính (không có cầu nối WebView)
 const MT_ON = !!self.crossOriginIsolated; // server gửi COOP/COEP → SharedArrayBuffer → đa luồng
 
@@ -69,7 +76,7 @@ const $ = (id) => document.getElementById(id);
 // ═══ NGÔN NGỮ (VI/EN) ═══════════════════════════════════════════════════════
 const I18N = {
     vi: {
-        appTitle: 'IFC Viewer 3D', open: '📄 Mở tệp IFC', scan: '📂 Quét file IFC trên máy',
+        appTitle: 'IFC Viewer 3D', open: '📄 Mở tệp 3D (IFC · GLB · STL · OBJ · STEP)', scan: '📂 Quét file IFC trên máy',
         welcomeSub: 'Engine mới: cấu kiện lặp dùng chung hình học (InstancedMesh) — file lớn nhẹ RAM hơn nhiều lần',
         lite: '🔩 Chế độ nhẹ: ẩn bu lông & mối hàn ', liteSub: '(giữ nguyên dầm/cột/bản mã · đỡ RAM file lớn)', ready: 'Engine Fragments đã sẵn sàng ✓',
         props: 'ℹ️ Thuộc tính', hide: 'Ẩn', isolate: 'Cô lập', propsTitle: 'Thuộc tính',
@@ -92,7 +99,8 @@ const I18N = {
         gridOn: 'Đã bật lưới nền', gridOff: 'Đã tắt lưới nền',
         vTop: 'Trên', vFront: 'Trước', vBack: 'Sau', vLeft: 'Trái', vRight: 'Phải',
         titleLang: 'Ngôn ngữ / Language', titleGrid: 'Bật/tắt lưới nền', titleSettings: 'Cài đặt',
-        titleOpen: 'Mở tệp IFC', titleScan: 'Quét file IFC', titleFit: 'Thu toàn mô hình vào khung hình',
+        titleOpen: 'Mở tệp 3D (IFC, GLB, STL, OBJ, STEP)',
+        m3dUnit: 'Đơn vị tệp STL/OBJ', m3dUp: 'Trục đứng', m3dStepQ: 'Độ mịn STEP', m3dXLow: 'Rất thô', m3dStepSmall: 'Bu lông, ốc vít (STEP)', m3dStepKind: 'Tô màu theo loại (STEP)', m3dOn: 'Bật', m3dOff: 'Tắt', m3dShow: 'Hiện', m3dHide: 'Ẩn', m3dAuto: 'Tự đoán', m3dLow: 'Thô', m3dMid: 'Vừa', m3dHigh: 'Mịn', titleScan: 'Quét file IFC', titleFit: 'Thu toàn mô hình vào khung hình',
         titleViews: 'Hướng nhìn', titleMeasure: 'Đo khoảng cách', titleSection: 'Mặt cắt',
         titleSelmode: 'Chọn chi tiết đơn / cả cụm', titleShowall: 'Hiện lại mọi cấu kiện',
         titleSearch: 'Tìm kiếm cấu kiện', titleZoomIn: 'Zoom gần (giữ để zoom liên tục)', titleZoomOut: 'Zoom xa (giữ để zoom liên tục)',
@@ -125,7 +133,7 @@ const I18N = {
         searchMiss: 'Không thấy: ', searchCleared: 'Đã hiện lại màu bình thường',
     },
     en: {
-        appTitle: 'IFC Viewer 3D', open: '📄 Open IFC file', scan: '📂 Scan IFC files on device',
+        appTitle: 'IFC Viewer 3D', open: '📄 Open 3D file (IFC · GLB · STL · OBJ · STEP)', scan: '📂 Scan IFC files on device',
         welcomeSub: 'New engine: repeated parts share geometry (InstancedMesh) — big files use far less RAM',
         lite: '🔩 Light mode: hide bolts & welds ', liteSub: '(keeps beams/columns/plates · saves RAM)', ready: 'Fragments engine ready ✓',
         props: 'ℹ️ Properties', hide: 'Hide', isolate: 'Isolate', propsTitle: 'Properties',
@@ -148,7 +156,8 @@ const I18N = {
         gridOn: 'Grid on', gridOff: 'Grid off',
         vTop: 'Top', vFront: 'Front', vBack: 'Back', vLeft: 'Left', vRight: 'Right',
         titleLang: 'Language / Ngôn ngữ', titleGrid: 'Toggle grid', titleSettings: 'Settings',
-        titleOpen: 'Open IFC file', titleScan: 'Scan IFC files', titleFit: 'Fit model to view',
+        titleOpen: 'Open 3D file (IFC, GLB, STL, OBJ, STEP)',
+        m3dUnit: 'STL/OBJ file unit', m3dUp: 'Up axis', m3dStepQ: 'STEP detail', m3dXLow: 'Very coarse', m3dStepSmall: 'Bolts, nuts, screws (STEP)', m3dStepKind: 'Colour by part type (STEP)', m3dOn: 'On', m3dOff: 'Off', m3dShow: 'Show', m3dHide: 'Hide', m3dAuto: 'Auto', m3dLow: 'Coarse', m3dMid: 'Medium', m3dHigh: 'Fine', titleScan: 'Scan IFC files', titleFit: 'Fit model to view',
         titleViews: 'View direction', titleMeasure: 'Measure distance', titleSection: 'Section cut',
         titleSelmode: 'Select single part / assembly', titleShowall: 'Show all elements',
         titleSearch: 'Find elements', titleZoomIn: 'Zoom in (hold to repeat)', titleZoomOut: 'Zoom out (hold to repeat)',
@@ -184,12 +193,60 @@ const I18N = {
 let LANG = 'vi';
 try { LANG = localStorage.getItem('ifc_lang') || 'vi'; } catch (e) {}
 // EasyPDF v2.89: khi nhúng, theo ngôn ngữ EasyPDF truyền qua ?lang= (chỉ vi/en)
-try { const _l = new URLSearchParams(location.search).get('lang'); if (_l === 'vi' || _l === 'en') LANG = _l; } catch (e) {}
+const IFC_LANGS = ['vi', 'en', 'id', 'ko', 'ja', 'zh-CN', 'fil', 'hi', 'pt'];   // v3.26: đủ 9 ngôn ngữ như app chính
+try { const _l = new URLSearchParams(location.search).get('lang'); if (IFC_LANGS.indexOf(_l) >= 0) LANG = _l; } catch (e) {}
+if (IFC_LANGS.indexOf(LANG) < 0) LANG = 'vi';
+// v3.26: Português (Brasil) — chạy nhánh tiếng Anh, bộ dịch DOM (ptInstall) đổi chữ hiện trên màn hình theo bảng IFC_PT (i18n-pt.js)
+IFC_LANGS.forEach((l) => { if (l !== 'vi' && l !== 'en') I18N[l] = I18N.en; });   // id ko ja zh-CN fil hi pt: chạy nhánh tiếng Anh, bộ dịch DOM đổi chữ
+// Bảng dịch DOM theo ngôn ngữ: pt = IFC_PT (i18n-pt.js); id ko ja zh-CN fil hi + en (chỉ nhãn Việt tĩnh) = IFC_TR_X (i18n-x.js)
+const TR_ALL = Object.assign({ pt: (typeof window !== 'undefined' && window.IFC_PT) || {} }, (typeof window !== 'undefined' && window.IFC_TR_X) || {});
+let trCache = null, PT_MAP = {}, PT_FRAG = [];
+const trOn = () => !!TR_ALL[LANG];
+function trTable() {
+    if (trCache !== LANG) { trCache = LANG; PT_MAP = TR_ALL[LANG] || {}; PT_FRAG = Object.keys(PT_MAP).filter((k) => k.length >= 8 && /\s/.test(k)).sort((a, b) => b.length - a.length); }
+    return PT_MAP;
+}
+function ptx(s) {
+    if (!trOn() || typeof s !== 'string' || !s) return s;
+    trTable();
+    const k = s.trim(); if (!k) return s;
+    if (PT_MAP[k] !== undefined) return s.replace(k, PT_MAP[k]);
+    let o = s; for (const f of PT_FRAG) if (o.indexOf(f) >= 0) o = o.split(f).join(PT_MAP[f]);
+    return o;
+}
+function ptWalk(root) {
+    if (!trOn() || !root) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { const p = n.parentNode; if (!p || /^(SCRIPT|STYLE)$/.test(p.nodeName) || (p.closest && p.closest('.no-pt'))) continue; const v = ptx(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+    const els = root.querySelectorAll ? root.querySelectorAll('[title],[placeholder],[aria-label]') : [];
+    for (const e of els) for (const a of ['title', 'placeholder', 'aria-label']) { const v = e.getAttribute(a); if (v) { const t = ptx(v); if (t !== v) e.setAttribute(a, t); } }
+}
+let ptObs = null;
+function ptInstall() {
+    if (!trOn()) { if (ptObs) { ptObs.disconnect(); ptObs = null; } return; }
+    ptWalk(document.body);
+    if (ptObs) return;
+    ptObs = new MutationObserver((ms) => { if (!trOn()) return; ptObs.disconnect(); try { for (const m of ms) { if (m.type === 'characterData') { const v = ptx(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; } else if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName); const t = ptx(v); if (v && t !== v) m.target.setAttribute(m.attributeName, t); } else m.addedNodes.forEach((a) => { if (a.nodeType === 3) { const v = ptx(a.nodeValue); if (v !== a.nodeValue) a.nodeValue = v; } else if (a.nodeType === 1) ptWalk(a); }); if (m.type === 'childList' && m.target.nodeType === 1 && m.target.childNodes.length === 1 && m.target.firstChild.nodeType === 3) { const t = m.target.firstChild, v = ptx(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; } } } finally { ptObs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] }); } });
+    ptObs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] });
+}
+{ const A = window.alert.bind(window), C = window.confirm.bind(window); window.alert = (m) => A(ptx(String(m))); window.confirm = (m) => C(ptx(String(m))); }
+
 const t = (k, ...a) => { const v = (I18N[LANG] || I18N.vi)[k]; return (typeof v === 'function') ? v(...a) : (v ?? k); };
 
+// ═══ v3.02: bộ biểu tượng nét (thay emoji — emoji hiển thị khác nhau giữa các dòng máy Android) ═══
+const ICON = {
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/>',
+    target: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'
+};
+const ic = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICON[n] + '</svg>';
+
 function applyLang() {
-    $('btn-lang').textContent = LANG === 'vi' ? 'EN' : 'VI'; // nút hiện ngôn ngữ SẼ chuyển sang
-    $('welcome-lang').textContent = LANG === 'vi' ? '🌐 EN' : '🌐 VI';
+    const nextL = IFC_LANGS[(IFC_LANGS.indexOf(LANG) + 1) % IFC_LANGS.length].toUpperCase().replace('ZH-CN', 'ZH');   // nút hiện ngôn ngữ SẼ chuyển sang (v3.26: xoay vòng 9 ngôn ngữ)
+    $('btn-lang').textContent = nextL;
+    $('welcome-lang').textContent = '🌐 ' + nextL;
+    setTimeout(ptInstall, 0);
     $('welcome-open').textContent = t('open');
     $('welcome-scan').textContent = t('scan');
     document.querySelector('.welcome-sub').textContent = t('welcomeSub');
@@ -200,6 +257,7 @@ function applyLang() {
     $('chip-zoomsel').textContent = t('zoomSel');
     $('chip-hide').textContent = t('hide');
     $('chip-isolate').textContent = t('isolate');
+    if (typeof updateBoltChip === 'function') try { updateBoltChip(); } catch (e) {} // v3.10
     $('measure-hint').textContent = t('measureHint2');
     $('snap-vertex').textContent = t('snapV');
     $('snap-edge').textContent = t('snapE');
@@ -231,6 +289,8 @@ function applyLang() {
         'btn-selmode':'titleSelmode', 'btn-showall':'titleShowall', 'btn-search':'titleSearch',
         'btn-zoom-in':'titleZoomIn', 'btn-zoom-out':'titleZoomOut', 'btn-zoom-mode':'titleZoomMode' };
     for (const [id, key] of Object.entries(titles)) { const el = $(id); if (el) el.title = t(key); }
+    try { if (window.__selMoreLang) window.__selMoreLang(); } catch (e) {} // v3.15
+    try { unitSyncUi(); } catch (e) {} // v3.23
 }
 const toastEl = $('toast');
 let toastTimer = null;
@@ -331,9 +391,10 @@ try { selMode = localStorage.getItem('ifc_selmode') === 'assembly' ? 'assembly' 
 
 // ═══ NÚT NGÔN NGỮ / LƯỚI / CÀI ĐẶT / HƯỚNG NHÌN / CHẾ ĐỘ CHỌN ══════════════
 $('btn-lang').onclick = () => {
-    LANG = LANG === 'vi' ? 'en' : 'vi';
+    const was = LANG; LANG = IFC_LANGS[(IFC_LANGS.indexOf(LANG) + 1) % IFC_LANGS.length];
     try { localStorage.setItem('ifc_lang', LANG); } catch (e) {}
     applyLang();
+    if (TR_ALL[was]) { try { const u = new URL(location.href); u.searchParams.set('lang', LANG); location.replace(u.href); } catch (e) { try { location.reload(); } catch (e2) {} } }   // bỏ chữ đã dịch của ngôn ngữ cũ: nạp lại (kèm ?lang= mới) là sạch nhất
 };
 $('welcome-lang').onclick = () => $('btn-lang').onclick();
 
@@ -366,7 +427,7 @@ try { THEME = localStorage.getItem('ifc_theme') || 'light'; } catch (e) {}
 function applyTheme() {
     const light = THEME === 'light';
     document.body.classList.toggle('light', light);
-    $('btn-theme').textContent = light ? '🌙' : '☀️';
+    $('btn-theme').innerHTML = ic(light ? 'moon' : 'sun');
     try { world.scene.three.background = new THREE.Color(light ? '#dfe6ef' : '#0f172a'); } catch (e) {}
     try { // lưới nền: đậm hơn trên nền sáng để vẫn nhìn thấy
         const c = light ? '#9aa8ba' : '#334155';
@@ -417,6 +478,7 @@ function autoAdaptResolution(model) {
             tris += per * (frag.mesh.count || 1);
         }
     } catch (e) {}
+    if (fastState && fastState.stats && fastState.stats.tris > tris) tris = fastState.stats.tris; // v3.11: chế độ gọn không có Fragment để đếm
     heavyTris = tris;
     if (IS_PC) { applyRes(100); return; } // PC: luôn mở ở độ nét cao nhất (GPU dư sức)
     if (resSaved) return; // tôn trọng lựa chọn tay của người dùng
@@ -736,13 +798,21 @@ async function streamPackRelations(w) {
 }
 
 // Nạp kiểu tiết kiệm: holder.buf là Uint8Array; được THẢ ngay khi wasm đọc xong.
-async function loadIfcHuge(holder, fname, noProps, stripNames) {
+async function loadIfcHuge(holder, fname, noProps, stripNames, frame) {
   try {
     try { ifcLoader.onIfcStartedLoading.trigger(); } catch (e) {}
     // v2.8: cắt dòng bu lông/mối hàn TẠI CHỖ trong buffer (con trỏ ghi luôn ≤ con trỏ
     // đọc nên không cần cấp phát thêm 1 byte nào) → wasm nhận file đã gọn.
-    if (stripNames && stripNames.length && holder.buf) {
-        const st = new IfcLineStripper(stripNames);
+    let keep = null;
+    if (frame && holder.buf) { // v3.06: lượt 1 trên bộ đệm sẵn có
+        const src0 = holder.buf, STEP1 = 4 * 1048576;
+        let off = 0;
+        const d = await frameScan(() => { const u = src0.subarray(off, Math.min(off + STEP1, src0.length)); off += u.length; return u; },
+            () => off, src0.length, frame.minKg);
+        frame.kept = d.kept; frame.dropped = d.dropped; keep = d.keep;
+    }
+    if (((stripNames && stripNames.length) || keep) && holder.buf) {
+        const st = new IfcLineStripper(stripNames || [], keep);
         const src = holder.buf;
         const STEP2 = 4 * 1048576;
         let wpos = 0;
@@ -802,8 +872,9 @@ const STRIP_PROPS = ['IFCPROPERTYSET', 'IFCPROPERTYSINGLEVALUE', 'IFCPROPERTYENU
     'IFCQUANTITYWEIGHT', 'IFCQUANTITYCOUNT', 'IFCQUANTITYTIME', 'IFCPHYSICALCOMPLEXQUANTITY',
     'IFCRELDEFINESBYPROPERTIES'];
 class IfcLineStripper {
-    constructor(names) {
+    constructor(names, keep) {
         this.names = names.map((s) => s.toUpperCase());
+        this.keep = keep || null; // v3.06: Uint8Array theo expressID — 0 = cắt (chế độ khung chính)
         this.mode = 0;   // 0 = đầu câu (gom để phân loại) · 1 = chép · 2 = cắt
         this.pend = [];  // byte đầu câu đang chờ phân loại
         this.q = false;  // trong chuỗi '...'
@@ -820,7 +891,17 @@ class IfcLineStripper {
         const e = i;
         while (i >= 0) { const c = p[i]; if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95) i--; else break; }
         if (e <= i) return false;
-        return this.names.includes(String.fromCharCode.apply(null, p.slice(i + 1, e + 1)).toUpperCase());
+        if (this.names.includes(String.fromCharCode.apply(null, p.slice(i + 1, e + 1)).toUpperCase())) return true;
+        if (this.keep) { // v3.06: câu "#id= ..." có id không nằm trong tập giữ → cắt
+            let k = 0;
+            while (k < p.length && p[k] !== 35) k++;
+            if (k < p.length) {
+                let id = 0, d = 0;
+                for (k++; k < p.length && p[k] >= 48 && p[k] <= 57; k++, d++) id = id * 10 + p[k] - 48;
+                if (d) return !(id < this.keep.length && this.keep[id] === 1);
+            }
+        }
+        return false;
     }
     feed(u8) {
         const n = u8.length;
@@ -866,6 +947,146 @@ class IfcLineStripper {
     }
 }
 
+// ═══ v3.06: CHẾ ĐỘ ② KHUNG CHÍNH (file rất nặng trên điện thoại) ══════════════
+// Lượt 1 (IfcFrameScanner): đọc lướt cả file, chỉ ghi loại + tham chiếu (#n) của từng câu và khối lượng
+// cấu kiện (NetWeight, hoặc NetVolume × 7850). Không giữ nội dung file → RAM ~ vài chục MB cho file 350 MB.
+// decide(): giữ cấu kiện ≥ minKg (không rõ khối lượng → giữ cho chắc), luôn bỏ bu lông/lỗ khoét, rồi giữ
+// đúng phần hình học/định vị/vật liệu được các cấu kiện giữ lại + quan hệ tham chiếu tới. Hình học mồ côi
+// (của bu lông, chi tiết nhỏ) và kho thuộc tính không vào wasm. Lượt 2: IfcLineStripper cắt theo tập giữ.
+const FRAME_MIN_KG = 20;
+const FRAME_FILT = new Set(['IFCBEAM', 'IFCCOLUMN', 'IFCMEMBER', 'IFCPLATE', 'IFCDISCRETEACCESSORY', 'IFCBUILDINGELEMENTPROXY']);
+const FRAME_ALWAYS_DROP = new Set(['IFCMECHANICALFASTENER', 'IFCFASTENER', 'IFCOPENINGELEMENT']);
+const FRAME_DROP = new Set([...STRIP_PROPS, 'IFCRELDEFINESBYTYPE', 'IFCPRESENTATIONLAYERASSIGNMENT', 'IFCRELVOIDSELEMENT']);
+// kind (lưu +1, 0 = chưa gặp): 0 khác · 1 cấu kiện lọc theo kg · 2 quan hệ · 3 bỏ · 4 IFCSTYLEDITEM · 5 cấu kiện luôn bỏ
+class IfcFrameScanner {
+    constructor() {
+        this.kind = new Uint8Array(1 << 20); this.rs = new Int32Array(1 << 20); this.rn = new Int32Array(1 << 20);
+        this.refs = new Int32Array(1 << 22); this.nref = 0;
+        this.qv = new Map(); this.eqw = new Map(); this.w = new Map(); this.kc = new Map();
+        this.st = 0; this.q = false; this.cm = false; this.prev = 0;
+        this.id = 0; this.nm = []; this.name = ''; this.k = 0; this.r0 = 0; this.inRef = false; this.rv = 0; this.cap = null; this.qt = 0;
+    }
+    _kindOf(n) {
+        let k = this.kc.get(n);
+        if (k === undefined) {
+            k = FRAME_DROP.has(n) ? 3 : FRAME_ALWAYS_DROP.has(n) ? 5 : FRAME_FILT.has(n) ? 1
+              : n.startsWith('IFCREL') ? 2 : n === 'IFCSTYLEDITEM' ? 4 : 0;
+            this.kc.set(n, k);
+        }
+        return k;
+    }
+    _ensure(id) {
+        if (id < this.kind.length) return;
+        let n = this.kind.length; while (n <= id) n *= 2;
+        const a = new Uint8Array(n); a.set(this.kind); this.kind = a;
+        const b = new Int32Array(n); b.set(this.rs); this.rs = b;
+        const c = new Int32Array(n); c.set(this.rn); this.rn = c;
+    }
+    _pushRef(v) {
+        if (this.nref >= this.refs.length) { const a = new Int32Array(this.refs.length * 2); a.set(this.refs); this.refs = a; }
+        this.refs[this.nref++] = v;
+    }
+    _end() {
+        const id = this.id, k = this.k, refs = this.refs, r0 = this.r0, n1 = this.nref;
+        if (this.qt) {
+            const p = String.fromCharCode.apply(null, this.cap).split(','), v = parseFloat(p[3]);
+            if (isFinite(v)) {
+                if (this.qt === 1 && p[0] === "'NetWeight'") this.qv.set(id, v);
+                else if (this.qt === 2 && p[0] === "'NetVolume'") this.qv.set(id, v * 7850);
+            }
+        } else if (this.name === 'IFCELEMENTQUANTITY') {
+            for (let j = r0; j < n1; j++) { const v = this.qv.get(refs[j]); if (v !== undefined) { this.eqw.set(id, v); break; } }
+        } else if (this.name === 'IFCRELDEFINESBYPROPERTIES' && n1 > r0) {
+            const kg = this.eqw.get(refs[n1 - 1]);
+            if (kg !== undefined) for (let j = r0; j < n1 - 1; j++) if (!this.w.has(refs[j])) this.w.set(refs[j], kg);
+        }
+        this._ensure(id);
+        this.kind[id] = k + 1;
+        if (k === 3 || k === 5) { this.nref = r0; this.rn[id] = 0; }
+        else { this.rs[id] = r0; this.rn[id] = n1 - r0; }
+        this.cap = null; this.qt = 0;
+    }
+    feed(u8) {
+        for (let i = 0, n = u8.length; i < n; i++) {
+            const c = u8[i];
+            if (this.cm) { if (this.prev === 42 && c === 47) this.cm = false; this.prev = c; continue; }
+            if (this.q) { if (c === 39) this.q = false; if (this.cap && this.cap.length < 512) this.cap.push(c); this.prev = c; continue; }
+            if (c === 42 && this.prev === 47) { this.cm = true; this.prev = 0; continue; }
+            this.prev = c;
+            switch (this.st) {
+                case 0: if (c === 35) { this.st = 1; this.id = 0; } else if (c > 32) { this.st = 5; if (c === 39) this.q = true; } break;
+                case 1: if (c >= 48 && c <= 57) this.id = this.id * 10 + c - 48; else if (c === 61) this.st = 2; break;
+                case 2: if (c > 32) { this.nm.length = 0; this.nm.push(c); this.st = 3; } break;
+                case 3:
+                    if (c === 40) {
+                        this.name = String.fromCharCode.apply(null, this.nm).toUpperCase();
+                        this.k = this._kindOf(this.name); this.r0 = this.nref; this.inRef = false;
+                        this.qt = this.name === 'IFCQUANTITYWEIGHT' ? 1 : this.name === 'IFCQUANTITYVOLUME' ? 2 : 0;
+                        this.cap = this.qt ? [] : null;
+                        this.st = 4;
+                    } else if (c > 32) this.nm.push(c);
+                    break;
+                case 4:
+                    if (this.inRef) { if (c >= 48 && c <= 57) { this.rv = this.rv * 10 + c - 48; break; } this._pushRef(this.rv); this.inRef = false; }
+                    if (this.cap && this.cap.length < 512) this.cap.push(c);
+                    if (c === 39) this.q = true;
+                    else if (c === 35) { this.inRef = true; this.rv = 0; }
+                    else if (c === 59) { this._end(); this.st = 0; }
+                    break;
+                default: if (c === 39) this.q = true; else if (c === 59) this.st = 0;
+            }
+        }
+    }
+    decide(minKg) {
+        const K = this.kind, rs = this.rs, rn = this.rn, refs = this.refs, N = K.length;
+        const keep = new Uint8Array(N);
+        let stack = new Int32Array(1 << 16), sp = 0, kept = 0, dropped = 0;
+        const push = (x) => {
+            if (x <= 0 || x >= N || keep[x]) return;
+            const kk = K[x]; if (kk !== 1 && kk !== 3) return; // chỉ lan sang loại 0 (khác) và 2 (quan hệ)
+            keep[x] = 1;
+            if (sp >= stack.length) { const a = new Int32Array(stack.length * 2); a.set(stack); stack = a; }
+            stack[sp++] = x;
+        };
+        const markRefs = (x, from) => { for (let j = rs[x] + from, e = rs[x] + rn[x]; j < e; j++) push(refs[j]); };
+        const run = () => { while (sp) markRefs(stack[--sp], 0); };
+        for (let id = 1; id < N; id++) {
+            const kk = K[id];
+            if (kk === 2) { // cấu kiện lọc theo khối lượng
+                const kg = this.w.get(id);
+                if (kg === undefined || kg >= minKg) { keep[id] = 1; kept++; markRefs(id, 0); } else dropped++;
+            } else if (kk === 6) dropped++;
+            else if (kk === 3) { keep[id] = 1; markRefs(id, 0); } // quan hệ: giữ dòng, KHÔNG kéo theo cấu kiện đã bỏ
+        }
+        run();
+        for (let id = 1; id < N; id++) { // màu: chỉ giữ IFCSTYLEDITEM của hình học đã giữ
+            if (K[id] === 5 && rn[id] && keep[refs[rs[id]]]) { keep[id] = 1; markRefs(id, 1); }
+        }
+        run();
+        this.refs = this.rs = this.rn = this.kind = null; this.qv = this.eqw = this.w = null; // thả RAM lượt 1
+        return { keep, kept, dropped };
+    }
+}
+
+// Lượt 1 dùng chung: next() trả khúc kế tiếp (rỗng = hết), pos() = số byte đã đọc. Trả { keep, kept, dropped }.
+async function frameScan(next, pos, total, minKg) {
+    let sc = new IfcFrameScanner(), k = 0;
+    for (;;) {
+        const u = next();
+        if (!u || !u.length) break;
+        sc.feed(u);
+        if ((++k & 3) === 0) {
+            try { $('loading-text').textContent = (LANG === 'vi' ? '🏗️ Lượt 1/2: tìm khung chính… ' : '🏗️ Pass 1/2: finding main frame… ')
+                + (total ? Math.min(100, Math.round(100 * pos() / total)) + '%' : formatBytes(pos())); } catch (e) {}
+            await new Promise(r => setTimeout(r));
+        }
+    }
+    const d = sc.decide(minKg);
+    sc = null;
+    await new Promise(r => setTimeout(r, 50)); // nhường GC thả đồ thị lượt 1
+    return d;
+}
+
 // ═══ NẠP TỪ Ổ ĐĨA — KHÔNG BẢN SAO JS (APK v2.7+) ═════════════════════════════
 const DISK_OK = !!(window.AndroidIFC && typeof AndroidIFC.readFileChunkB64 === 'function');
 
@@ -890,8 +1111,12 @@ function makeRangeReader(url, size) {
         const m = /\/(\d+)\s*$/.exec(x.getResponseHeader('Content-Range') || '');
         if (m) total = Number(m[1]) || total;
         if (!total) return null;
+        // v3.10: thăm dò thêm một khúc GIỮA file. Một số nguồn Android (tệp mở lại từ Lịch sử, Zalo, Drive…) là luồng
+        // không nhảy được: khúc đầu đọc được nhưng khúc sau báo lỗi → đọc dở rồi hỏng. Phát hiện sớm → nơi gọi tải cả file một lượt.
+        if (total > CH) get(Math.min(total - 64, 2 * CH), 64);
     } catch (e) { console.warn('IFC: thăm dò đọc theo khúc thất bại:', e); return null; }
     return {
+        url, // v4.3: worker STEP đọc thẳng nguồn này theo đoạn
         size: total,
         maxChunk: () => CH,
         fileSize: () => total,
@@ -905,11 +1130,27 @@ function makeRangeReader(url, size) {
             return scratch.subarray(0, n);
         },
         closeStream() {},
-        async readAll() { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }
+        // v4.3: cấp phát đúng cỡ một lần rồi đổ từng khúc Range 8 MB (fetch().arrayBuffer() từng tạm giữ ~2 bản tệp)
+        async readAll() {
+            try {
+                const K = 8 * 1048576, out = new Uint8Array(total);
+                for (let p = 0; p < total; p += K) {
+                    const n = Math.min(K, total - p);
+                    const r = await fetch(url, { cache: 'no-store', headers: { Range: 'bytes=' + p + '-' + (p + n - 1) } });
+                    if (r.status !== 206) throw new Error('HTTP ' + r.status);
+                    const u = new Uint8Array(await r.arrayBuffer()); if (u.length !== n) throw new Error('Range: thiếu byte');
+                    out.set(u, p);
+                }
+                return out.buffer;
+            } catch (e) {
+                console.warn('readAll theo khúc lỗi → tải một lượt', e);
+                const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer();
+            }
+        }
     };
 }
 
-async function openIfcFromDisk(f, fname, noProps, stripNames) {
+async function openIfcFromDisk(f, fname, noProps, stripNames, frame) {
     const A = f.__reader || window.AndroidIFC; // v2.90: nguồn đọc theo khúc của EasyPDF, hoặc cầu nối APK
     let CH = 4 * 1048576;
     try { if (A.maxChunk) CH = Math.min(CH, A.maxChunk() || CH); } catch (e) {}
@@ -920,7 +1161,7 @@ async function openIfcFromDisk(f, fname, noProps, stripNames) {
     // offset engine yêu cầu không còn trùng offset file. Tách 2 con trỏ: readTo (đọc
     // file, tuần tự) và served (đã trả engine). Engine đọc tuần tự; nếu có ngày nó
     // yêu cầu lệch, guard bên dưới báo lỗi rõ ràng thay vì trả dữ liệu sai.
-    const strip = (stripNames && stripNames.length) ? new IfcLineStripper(stripNames) : null;
+    let strip = (stripNames && stripNames.length) ? new IfcLineStripper(stripNames) : null;
     let scratch = new Uint8Array(CH);
     const EMPTY = new Uint8Array(0);
     let readTo = 0, failAt = -1, failMsg = '', served = 0, ended = false, carry = null;
@@ -972,6 +1213,15 @@ async function openIfcFromDisk(f, fname, noProps, stripNames) {
         }
     };
 
+    if (frame) { // v3.06: lượt 1 — đọc lướt cả file để chọn khung chính, rồi đọc lại từ đầu
+        const d = await frameScan(readChunk, () => readTo, total, frame.minKg);
+        if (failAt >= 0) throw new Error('đọc đứt tại ' + formatBytes(failAt) + '/' + formatBytes(total) + ' (' + failMsg + ')');
+        try { A.closeStream && A.closeStream(); } catch (e) {}
+        frame.kept = d.kept; frame.dropped = d.dropped;
+        strip = new IfcLineStripper([], d.keep);
+        readTo = 0; served = 0; ended = false; carry = null;
+        try { $('loading-text').textContent = (LANG === 'vi') ? '🏗️ Lượt 2/2: dựng khung chính…' : '🏗️ Pass 2/2: building main frame…'; } catch (e) {}
+    }
     try { ifcLoader.onIfcStartedLoading.trigger(); } catch (e) {}
     const w = ifcLoader.webIfc;
     const ws = ifcLoader.settings.wasm;
@@ -1055,19 +1305,26 @@ function chooseHeavyLevel(mb, crashedBefore) {
         let sub = iVi
             ? 'File lớn dễ làm điện thoại cạn RAM. Chế độ ① CẮT HẲN dữ liệu bu lông & mối hàn ngay khi đọc file — nhẹ hơn nhiều lần, dầm, cột, bản mã luôn giữ đủ. Nếu mở đầy đủ thất bại, app tự thử lại với chế độ ①.'
             : 'Large files can exhaust phone RAM. Mode ① STRIPS bolt & weld data right at read time — much lighter, all framing and plates are kept. If full open fails, the app auto-retries with mode ①.';
+        const recFrame = mb >= HUGE_MB || !!crashedBefore; // v3.06: file rất nặng / từng làm thoát app → khuyên ②
+        sub += iVi
+            ? '\n\n② KHUNG CHÍNH chỉ dựng cấu kiện từ ' + FRAME_MIN_KG + ' kg trở lên (dầm, cột, giàn, bản lớn), khóa bu lông và chi tiết nhỏ — nhẹ hơn rõ rệt. App quét file 2 lượt nên lượt đầu mất thêm thời gian.'
+            : '\n\n② MAIN FRAME builds only parts of ' + FRAME_MIN_KG + ' kg or more (beams, columns, trusses, large plates) and locks bolts and small parts — much lighter. The file is read twice, so the first pass takes extra time.';
         if (mb >= HUGE_MB) {
             sub += iVi
-                ? '\n\n⚠️ File cỡ này điện thoại RẤT khó mở trực tiếp. Cách chắc ăn: mở trên BẢN MÁY TÍNH rồi bấm "💾 Xuất bản nhẹ (.ifclite)" — điện thoại mở gói đó nhẹ hơn nhiều lần.'
-                : '\n\n⚠️ Files this size are VERY hard to open directly on a phone. Best path: open on the PC build and export a ".ifclite" lite bundle — the phone opens it many times lighter.';
+                ? '\n\n⚠️ File cỡ này nên chọn ②.'
+                : '\n\n⚠️ For a file this size, choose ②.';
         }
         if (crashedBefore) {
             sub += iVi
-                ? '\n\n🛟 LẦN TRƯỚC app bị thoát giữa chừng với chính file này. Hãy chọn ① và GIỮ dấu tích "Bỏ kho thuộc tính" — mở được rồi thì lần sau thử bỏ tích để có thuộc tính.'
-                : '\n\n🛟 LAST TIME the app was killed mid-parse on this very file. Pick ① and KEEP "Drop property store" ticked — once it opens, retry unticked to get properties.';
+                ? '\n\n🛟 LẦN TRƯỚC app bị thoát giữa chừng với chính file này. Hãy chọn ②.'
+                : '\n\n🛟 LAST TIME the app was killed mid-parse on this very file. Choose ②.';
         }
         $('heavy-sub').textContent = sub;
         $('heavy-0').textContent = iVi ? '🔓 Mở ĐẦY ĐỦ (có thể treo máy)' : '🔓 Open FULL (may freeze)';
-        $('heavy-1').textContent = iVi ? '① Ẩn bu lông & mối hàn — chế độ tiết kiệm RAM (khuyên dùng)' : '① Hide bolts & welds — RAM-saver mode (recommended)';
+        $('heavy-1').textContent = iVi ? '① Ẩn bu lông & mối hàn — chế độ tiết kiệm RAM' + (recFrame ? '' : ' (khuyên dùng)') : '① Hide bolts & welds — RAM-saver mode' + (recFrame ? '' : ' (recommended)');
+        $('heavy-2').textContent = iVi ? '② Chỉ KHUNG CHÍNH — cấu kiện ≥ ' + FRAME_MIN_KG + ' kg, khóa chi tiết nhỏ' + (recFrame ? ' (khuyên dùng)' : '') : '② MAIN FRAME only — parts ≥ ' + FRAME_MIN_KG + ' kg, small parts locked' + (recFrame ? ' (recommended)' : '');
+        $('heavy-1').classList.toggle('rec', !recFrame);
+        $('heavy-2').classList.toggle('rec', recFrame);
         $('lbl-heavy-noprops').textContent = iVi
             ? 'Bỏ kho thuộc tính (nhẹ RAM nhất — không tra tên/mã; VẪN chọn được cụm)'
             : 'Drop property store (lightest — no name lookup; assembly select still works)';
@@ -1077,17 +1334,490 @@ function chooseHeavyLevel(mb, crashedBefore) {
         const done = (lv) => {
             $('heavy-panel').classList.remove('show');
             $('heavy-backdrop').classList.remove('show');
-            $('heavy-0').onclick = null; $('heavy-1').onclick = null;
+            $('heavy-0').onclick = null; $('heavy-1').onclick = null; $('heavy-2').onclick = null;
             resolve({ lv, noProps: $('heavy-noprops').checked });
         };
         $('heavy-0').onclick = () => done(0);
         $('heavy-1').onclick = () => done(1);
+        $('heavy-2').onclick = () => done(2);
     });
 }
 
 // ═══ MỞ FILE ═════════════════════════════════════════════════════════════════
 // Nhận File HOẶC ArrayBuffer (kèm tên hiển thị) — giữ nguyên giao kèo với khối quét file.
+// ═══ v3.10: BỘ ĐỌC NHANH (fastifc.js) ═══════════════════════════════════════
+// Điện thoại + file ≥ HEAVY_MB: thử đọc nhanh trước (IFC dạng mặt lưới, vd. Tekla). Không hợp (khối đùn, boolean…)
+// → trả null, app dùng đường web-ifc như cũ. Ép bật/tắt để thử: ?fast=1 / ?fast=0 hoặc localStorage ifc_fast = '1' / '0'.
+// Lần trước bộ đọc nhanh làm app thoát giữa chừng với CHÍNH file này (cờ ifc_fast_inflight còn) → lần này dùng đường cũ.
+let fastState = null;
+// v3.11: file từ 300 MB trở lên CHỈ đi bộ đọc nhanh — đường web-ifc cũ cần RAM gấp nhiều lần, chắc chắn làm thoát app
+const FAST_ONLY_MB = 300;
+let fastSkipHeavy = false; // true trong lúc bộ lập chỉ mục engine chạy (xem ensureIndexed)
+function fastWanted(mb, fname) {
+    let force = false, off = false;
+    try {
+        const q = new URLSearchParams(location.search), ls = localStorage.getItem('ifc_fast');
+        force = q.get('fast') === '1' || ls === '1'; off = q.get('fast') === '0' || ls === '0';
+    } catch (e) {}
+    if (off) return false;
+    // Điện thoại: từ 10 MB đã dùng bộ đọc nhanh (file Tekla 32 MB: 0,4 s thay vì ~100 s đường web-ifc). Không hợp → tự về đường cũ.
+    if (!force && (IS_PC || mb < 10)) return false;
+    try {
+        if (localStorage.getItem('ifc_fast_inflight') === fname) {
+            localStorage.removeItem('ifc_fast_inflight');
+            if (mb >= FAST_ONLY_MB) { // v3.11: file rất lớn — cách mở cũ không thể mở nổi, thử lại bộ đọc nhanh và gợi ý chia nhỏ file
+                toast(LANG === 'vi' ? '🛟 Lần trước app bị thoát khi mở file này. Đang thử lại; nếu vẫn thoát, hãy chia nhỏ file IFC (mỗi file dưới ~600 MB).' : '🛟 The app was killed on this file last time. Retrying; if it happens again, split the IFC into parts (under ~600 MB each).', 8000);
+                return true;
+            }
+            toast(LANG === 'vi' ? '🛟 Lần trước bộ đọc nhanh bị dừng giữa chừng với file này — lần này dùng cách mở cũ.' : '🛟 The fast reader stopped mid-way on this file last time — using the classic loader.', 5000);
+            return false;
+        }
+    } catch (e) {}
+    return true;
+}
+async function tryFastOpen(diskSrc, buffer, fname, loadingText, mbIn) {
+    const bigOnly = (mbIn || 0) >= FAST_ONLY_MB;
+    let src = null;
+    let pref = ''; try { pref = localStorage.getItem('ifc_fast_src') || ''; } catch (e) {} // 'xhr' = ép đọc theo khúc đồng bộ (chẩn đoán)
+    if (pref !== 'xhr' && diskSrc && diskSrc.__file && diskSrc.__file.size === diskSrc.size) src = FI.sourceFromBlob(diskSrc.__file); // đọc bất đồng bộ — nhanh nhất
+    else if (diskSrc && diskSrc.__reader && diskSrc.__reader.readChunkBin) src = FI.sourceFromReader(diskSrc.__reader, diskSrc.size);
+    else if (buffer) src = FI.sourceFromBuffer(new Uint8Array(buffer));
+    if (!src) return null; // cầu nối APK base64 cũ: giữ đường cũ
+    const vi = LANG === 'vi';
+    const say = (s) => { try { loadingText.textContent = s; } catch (e) {} };
+    try { localStorage.setItem('ifc_fast_inflight', fname); } catch (e) {}
+    disposeCurrentModel();
+    try {
+        const names = new Set(Object.values(OBC.IfcElements).map((s) => String(s).toUpperCase()));
+        say(vi ? '⚡ Đọc nhanh: đang quét file… 0%' : '⚡ Fast reader: scanning… 0%');
+        await new Promise(r => setTimeout(r, 30));
+        const t0 = performance.now();
+        const sc = await FI.fastScan(src, names, (f) => say((vi ? '⚡ Đọc nhanh: đang quét file… ' : '⚡ Fast reader: scanning… ') + Math.round(f * 100) + '%'));
+        const exclude = new Set(['IFCOPENINGELEMENT', 'IFCSPACE', 'IFCANNOTATION', ...FI.BOLT_TYPES]); // bu lông: dựng theo cụm khi cần
+        const { group, fm, stats, display, baseFrags, lean } = await FI.fastBuild(sc, src, {
+            THREE, WEBIFC, GroupClass: FRAG_GROUP, FragClass: FRAG, material: ifcLoader._material, materialT: ifcLoader._materialT, exclude,
+            display: true, // v3.10b: hình nhìn thấy gộp thành vài trăm lô (GPU điện thoại không chịu nổi hàng chục nghìn lệnh vẽ)
+            lean: leanWanted(mbIn || 0), // v3.11: file lớn — không tạo khối ẩn cho từng cấu kiện, thả bảng hình học sau khi dựng (RAM giảm khoảng một nửa)
+            progress: (st, f) => say((st === 'place' ? (vi ? '⚡ Đang đặt vị trí cấu kiện… ' : '⚡ Placing elements… ') : (vi ? '⚡ Đang dựng hình… ' : '⚡ Building geometry… ')) + Math.round(f * 100) + '%'),
+        });
+        group.name = fname;
+        const lp = new FI.LazyProps(sc, src, WEBIFC);
+        wireFastProps(group, lp, sc);
+        fragments.groups.set(group.uuid, group);
+        for (const item of group.items) { fragments.list.set(item.id, item); item.mesh.uuid = item.id; item.group = group; }
+        fragments.onFragmentsLoaded.trigger(group);
+        fragments.coordinate([group]);
+        stats.seconds = Math.round((performance.now() - t0) / 100) / 10;
+        fastState = { sc, fm, src, lp, stats, boltIds: new Set(), display, baseFrags, lean: !!lean, hidden: new Set(), matIds: new Set(), dispIds: lean ? display.itemIds() : null, queue: Promise.resolve() };
+        try { localStorage.removeItem('ifc_fast_inflight'); } catch (e) {}
+        console.info('IFC đọc nhanh:', stats);
+        updateBoltChip();
+        if (stats.bolts) setTimeout(() => toast(vi
+            ? '🔩 Bu lông đang ẩn — chọn một cụm rồi bấm 🔩 để hiện.'
+            : '🔩 Bolts hidden — select an assembly, then tap 🔩.', 3500), 4200);
+        return group;
+    } catch (e) {
+        try { localStorage.removeItem('ifc_fast_inflight'); } catch (e2) {}
+        if (bigOnly) { // v3.11: file lớn — không rơi về web-ifc (sẽ hết RAM); báo rõ nguyên nhân để người dùng chia nhỏ file
+            const why = (e instanceof FI.FastUnsupported)
+                ? (vi ? 'chứa dạng hình học bộ đọc nhanh chưa hỗ trợ (' + e.message + ')' : 'contains geometry the fast reader does not support (' + e.message + ')')
+                : String((e && e.message) || e);
+            throw new Error(vi
+                ? 'Không mở được file ' + Math.round(mbIn) + ' MB trên điện thoại: ' + why + '. Hãy chia nhỏ file IFC (xuất theo phân đoạn, bỏ bu lông/mối hàn) hoặc mở bằng máy tính.'
+                : 'Cannot open the ' + Math.round(mbIn) + ' MB file on this phone: ' + why + '. Split the IFC into parts (export by section, leave out bolts/welds) or open it on a PC.');
+        }
+        if (e instanceof FI.FastUnsupported) { console.info('IFC đọc nhanh: không hỗ trợ', e.message, '→ dùng web-ifc'); return null; }
+        console.warn('IFC đọc nhanh lỗi → dùng web-ifc:', e);
+        toast(vi ? '⚠️ Bộ đọc nhanh gặp lỗi — chuyển sang cách mở thường' : '⚠️ Fast reader failed — switching to the classic loader', 4000);
+        return null;
+    }
+}
+// Thuộc tính đọc lười từ file + quan hệ đã quét (chọn cụm, pset) + danh sách tên cho tìm kiếm
+// ═══ v3.11: CHẾ ĐỘ GỌN (file lớn) ═══════════════════════════════════════════
+// Không có Fragment ẩn cho từng cấu kiện: chạm → tìm cấu kiện trên lớp hiển thị gộp → dựng Fragment của riêng cấu kiện đó
+// từ file (đọc lại đúng các dòng cần) → mọi chức năng cũ (viền chọn, đo, thuộc tính, cô lập) chạy như thường.
+const LEAN_MB = 150;
+function leanWanted(mb) {
+    try {
+        const q = new URLSearchParams(location.search), ls = localStorage.getItem('ifc_lean');
+        if (q.get('lean') === '0' || ls === '0') return false;
+        if (q.get('lean') === '1' || ls === '1') return true;
+    } catch (e) {}
+    return !IS_PC && mb >= LEAN_MB;
+}
+const isLean = () => !!(fastState && fastState.lean);
+// Mọi việc dựng thêm khối chạy NỐI TIẾP nhau (hai lượt đọc lại hình học không được chen nhau)
+function leanSerial(fn) {
+    const st = fastState; if (!st) return Promise.resolve();
+    const p = st.queue.then(fn, fn); st.queue = p.catch(() => {}); return p;
+}
+function leanRegister(added) {
+    for (const frag of added) {
+        fragments.list.set(frag.id, frag); frag.mesh.uuid = frag.id; frag.group = currentModel;
+        world.meshes.add(frag.mesh); frag.mesh.updateMatrixWorld(true); frag.mesh.matrixAutoUpdate = false;
+    }
+}
+// Bảo đảm các cấu kiện `ids` đã có Fragment (ẩn) — bỏ qua bu lông và thứ không có trong lớp hiển thị
+function leanEnsure(ids) {
+    if (!isLean() || !currentModel) return Promise.resolve();
+    const st = fastState;
+    return leanSerial(async () => {
+        if (fastState !== st || !currentModel) return;
+        const need = [];
+        for (const id of ids) if (!st.matIds.has(id) && st.dispIds.has(id)) need.push(id);
+        if (!need.length) return;
+        const r = await FI.fastAddProducts(st.fm, currentModel, need, { THREE, WEBIFC, FragClass: FRAG, material: ifcLoader._material, materialT: ifcLoader._materialT, lp: st.lp, hidden: true });
+        if (fastState !== st) return;
+        leanRegister(r.added);
+        for (const id of need) st.matIds.add(id);
+        // cấu kiện đang bị ẩn mà vừa dựng → ẩn luôn khối của nó (để tia chọn không trúng thứ không nhìn thấy)
+        const hid = need.filter((id) => st.hidden.has(id));
+        if (hid.length) { try { hider.set(false, currentModel.getFragmentMap(hid)); } catch (e) {} }
+    });
+}
+// Bắn tia vào lớp hiển thị gộp tại vị trí chạm → { id, dist, point } hoặc null
+let leanHit = null;
+function leanPick(e) {
+    const st = fastState; if (!st || !st.lean || !st.display) return null;
+    try {
+        const dom = world.renderer.three.domElement, rc = dom.getBoundingClientRect();
+        const ndc = new THREE.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+        const rayc = new THREE.Raycaster(); rayc.setFromCamera(ndc, world.camera.three);
+        const mw = st.display.group.matrixWorld, inv = new THREE.Matrix4().copy(mw).invert();
+        const o = rayc.ray.origin.clone().applyMatrix4(inv), d = rayc.ray.direction.clone().transformDirection(inv);
+        const planes = world.renderer.three.clippingPlanes || [], v = new THREE.Vector3();
+        const accept = planes.length ? (x, y, z) => { v.set(x, y, z).applyMatrix4(mw); for (const pl of planes) if (pl.distanceToPoint(v) < 0) return false; return true; } : null;
+        const h = st.display.pick(o.x, o.y, o.z, d.x, d.y, d.z, accept);
+        if (!h) return null;
+        const point = new THREE.Vector3(h.x, h.y, h.z).applyMatrix4(mw);
+        return { id: h.item, dist: point.distanceTo(rayc.ray.origin), point };
+    } catch (err) { console.warn('leanPick:', err); return null; }
+}
+// Mã các cấu kiện trong lựa chọn hiện tại
+function selIdSet() { const s = new Set(); if (currentSelMap) for (const k in currentSelMap) for (const id of currentSelMap[k]) s.add(id); return s; }
+// Ẩn / hiện một tập cấu kiện theo mã — dùng chung cho mọi chế độ (web-ifc, đọc nhanh, gọn)
+function setIdsHidden(ids, hide) {
+    if (!currentModel) return;
+    const arr = [...ids];
+    if (isLean()) {
+        const st = fastState;
+        for (const id of arr) { if (hide) st.hidden.add(id); else st.hidden.delete(id); }
+        const mat = arr.filter((id) => st.matIds.has(id) || st.boltIds.has(id));
+        if (mat.length) { try { hider.set(!hide, currentModel.getFragmentMap(mat)); } catch (e) {} }
+    } else {
+        try { hider.set(!hide, currentModel.getFragmentMap(arr)); } catch (e) { console.warn('hide:', e); }
+    }
+    fastDisplaySync();
+}
+// Tất cả mã cấu kiện có hình trong mô hình
+function allGeoIds() {
+    const s = new Set();
+    if (isLean()) { for (const id of fastState.dispIds) s.add(id); for (const id of fastState.boltIds) s.add(id); }
+    else for (const f of currentModel.items) for (const id of f.ids) s.add(id);
+    return s;
+}
+// Cầu bao của một tập cấu kiện (để bay camera tới)
+function idsSphere(idSet) {
+    try {
+        if (isLean()) {
+            const b = fastState.display.boxOf(idSet); if (!b) return null;
+            const box = new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])).applyMatrix4(fastState.display.group.matrixWorld);
+            return box.getBoundingSphere(new THREE.Sphere());
+        }
+        const map = currentModel.getFragmentMap([...idSet]);
+        boxer.reset(); boxer.addFragmentIdMap(map);
+        const sp = boxer.get().getBoundingSphere(new THREE.Sphere()); boxer.reset();
+        return sp;
+    } catch (e) { return null; }
+}
+function wireFastProps(model, lp, sc) {
+    const names = [], byType = new Map(), P = sc.pnames;
+    for (let i = 0; i < P.length; i += 3) if (P[i + 1] || P[i + 2]) names.push({ id: P[i], nm: P[i + 1], tg: P[i + 2] });
+    sc.pnames = null; sc.intern = null; // đã chép sang propPack.names → thả bản quét
+    const prods = sc.products.trim();
+    for (let k = 0; k < prods.length; k++) { const id = prods[k], code = WEBIFC[sc.typeOf(id)] || 0; let a = byType.get(code); if (!a) byType.set(code, a = []); a.push(id); }
+    // index.get trả vị trí byte → các chỗ đọc hàng loạt (dataByLoc) tự xếp theo thứ tự file = đọc tuần tự
+    propPack = { segs: [], byType, names, index: { get: (id) => (sc.off[id] ? [0, sc.off[id], 1] : undefined), [Symbol.iterator]: function* () {} } };
+    segCache.clear();
+    try { model.setLocalProperties(null); } catch (e) {}
+    Object.defineProperty(model, 'hasProperties', { configurable: true, get: () => true });
+    model.getProperties = async (id) => { const k = (typeof id === 'string') ? parseInt(id, 10) : id; try { return await lp.get(k); } catch (e) { return null; } };
+    // Quan hệ NẶNG (Pset, kiểu, vật liệu — hàng trăm nghìn dòng) không đưa vào bộ lập chỉ mục của engine (tốn hàng trăm MB):
+    // Pset tra bằng chỉ mục đảo gọn lp.psetsOf(); chọn cụm chỉ cần IfcRelAggregates.
+    const HEAVY_REL = new Set([WEBIFC.IFCRELDEFINESBYPROPERTIES, WEBIFC.IFCRELDEFINESBYTYPE, WEBIFC.IFCRELASSOCIATESMATERIAL]);
+    model.getAllPropertiesOfType = async (type) => {
+        if (fastSkipHeavy && HEAVY_REL.has(type)) return null; // chỉ bỏ khi bộ lập chỉ mục engine gọi; bảng thống kê vẫn đọc đủ
+        const r = lp.relationsOfType(type); if (r) return r;
+        const ids = byType.get(type); if (!ids || !ids.length) return null;
+        const out = {}; for (const id of ids) out[id] = await lp.get(id); return out;
+    };
+}
+// v3.10b: lớp hiển thị gộp đi theo trạng thái ẩn/hiện của các Fragment gốc (Ẩn · Cô lập · Hiện tất cả)
+function fastDisplaySync() {
+    if (!fastState || !fastState.display) return;
+    try {
+        if (fastState.lean) { fastState.display.sync(fastState.hidden); return; } // v3.11: chế độ gọn tự giữ danh sách ẩn
+        const hidden = new Set();
+        for (const f of fastState.baseFrags) if (f.hiddenItems && f.hiddenItems.size) for (const id of f.hiddenItems) hidden.add(id);
+        fastState.display.sync(hidden);
+    } catch (e) { console.warn('fastDisplaySync:', e); }
+}
+function updateBoltChip() {
+    const b = $('chip-bolts'); if (!b) return;
+    b.style.display = (fastState && fastState.stats.bolts) ? '' : 'none';
+    b.textContent = LANG === 'vi' ? '🔩 Bu lông' : '🔩 Bolts';
+}
+// Hiện bu lông của cụm đang chọn (dựng tại chỗ từ dữ liệu đã quét — không đọc lại file)
+async function fastShowBoltsOfSelection() {
+    if (!fastState || selectedID == null || !currentModel) return;
+    const vi = LANG === 'vi';
+    try {
+        await ensureIndexed('indexingAsm');
+        const top = topAssemblyOf(selectedID), all = collectDescendants(top), sc = fastState.sc;
+        const bolts = all.filter((id) => FI.BOLT_TYPES.has(sc.typeOf(id)) && !fastState.boltIds.has(id));
+        if (!bolts.length) { toast(vi ? 'Cụm này không có bu lông (hoặc đã hiện rồi).' : 'No (more) bolts in this assembly.', 3000); return; }
+        toast((vi ? '🔩 Đang dựng ' : '🔩 Building ') + bolts.length + (vi ? ' nhóm bu lông…' : ' bolt groups…'), 2500);
+        await new Promise(r => setTimeout(r, 30));
+        const st = fastState;
+        const r = await leanSerial(() => FI.fastAddProducts(st.fm, currentModel, bolts, { THREE, WEBIFC, FragClass: FRAG, material: ifcLoader._material, materialT: ifcLoader._materialT, lp: st.lp }));
+        leanRegister(r.added);
+        for (const id of bolts) fastState.boltIds.add(id);
+        nameIndex = null;
+        toast((vi ? '✅ Đã hiện ' : '✅ Showing ') + bolts.length + (vi ? ' nhóm bu lông của cụm.' : ' bolt groups of the assembly.'), 3000);
+    } catch (e) { console.warn('bolts:', e); toast('⚠️ ' + (e.message || e), 4000); }
+}
+
+// ═══ v3.17: MÔ HÌNH 3D NGOÀI IFC (.glb/.gltf · .stl · .obj · .step/.stp) + .ifczip ═══════════════════════
+// mesh3d.js đọc tệp thành FragmentsGroup kèm bảng thuộc tính giả IFC (tên, cây cụm) → phần còn lại của trình xem
+// chạy như với một tệp IFC thường. Cả tệp phải nằm trong RAM (không đọc theo khúc như IFC) → có trần dung lượng trên điện thoại.
+let m3dState = null; // { fmt, file, name } của tệp STL/OBJ/STEP đang mở — để mở lại khi đổi đơn vị / trục đứng / độ mịn
+const m3dOpt = (k, d) => { try { return localStorage.getItem('m3d_' + k) || d; } catch (e) { return d; } };
+let m3dStepDef = null; // v4.3: độ mịn STEP mặc định của tệp đang mở (điện thoại + tệp > 100 MB → 'xlow') — để ⚙️ hiện đúng mức đang dùng
+let m3dMats = null;
+function m3dMaterials(fmt) { // dùng đúng vật liệu của bộ nạp IFC (tô màu theo cấu kiện); bản engine không lộ ra thì tự tạo
+    let m;
+    if (ifcLoader._material && ifcLoader._materialT) m = { material: ifcLoader._material, materialT: ifcLoader._materialT };
+    else m = m3dMats || (m3dMats = { material: new THREE.MeshLambertMaterial(), materialT: new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5 }) });
+    // v4.3: STEP vẽ HAI MẶT — tệp mặt rời (SHELL_BASED_SURFACE_MODEL, mỗi mặt một vỏ hở) có chiều mặt tuỳ ý → vật liệu một mặt
+    // làm mặt quay lưng biến mất ("thủng"/thiếu mặt tuỳ góc nhìn). Khối đặc vẽ hai mặt vẫn đúng, chỉ tốn GPU thêm chút.
+    if (fmt === 'step') {
+        if (!m3dMatsDS || m3dMatsDS.src !== m.material) {
+            const a = m.material.clone(), b = m.materialT.clone(); a.side = THREE.DoubleSide; b.side = THREE.DoubleSide;
+            m3dMatsDS = { src: m.material, material: a, materialT: b };
+        }
+        return { material: m3dMatsDS.material, materialT: m3dMatsDS.materialT };
+    }
+    return m;
+}
+let m3dMatsDS = null;
+function m3dSyncSettings() {
+    for (const row of document.querySelectorAll('.m3d-row')) {
+        const cur = m3dOpt(row.dataset.k, row.dataset.d === 'stepq' ? (m3dStepDef || (IS_PC ? 'mid' : 'low')) : row.dataset.d);
+        for (const b of row.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === cur);
+    }
+}
+for (const row of document.querySelectorAll('.m3d-row')) for (const b of row.querySelectorAll('button')) b.onclick = () => {
+    try { localStorage.setItem('m3d_' + row.dataset.k, b.dataset.v); } catch (e) {}
+    m3dSyncSettings();
+    $('settings-pop').classList.remove('show');
+    const st = m3dState; if (st) loadIfcFile(st.file, st.name); // dựng lại mô hình đang mở theo lựa chọn mới
+};
+m3dSyncSettings();
+// ═══ v3.23: ĐƠN VỊ ĐO (Mét / Mỹ) — chiều dài, khối lượng. Dữ liệu trong tệp không đổi, chỉ đổi cách hiển thị ═══
+const UNIT = { len: 'auto', mass: 'kg' };
+try { const l = localStorage.getItem('ifc_u_len'), m = localStorage.getItem('ifc_u_mass'); if (['auto', 'mm', 'cm', 'm', 'in', 'ft', 'ftin'].includes(l)) UNIT.len = l; if (['kg', 'lb', 't'].includes(m)) UNIT.mass = m; } catch (e) {}
+const INTL_LOC = { vi: 'vi', en: 'en', pt: 'pt-BR', id: 'id', ko: 'ko', ja: 'ja', 'zh-CN': 'zh-CN', fil: 'fil', hi: 'hi' };
+const uLoc = () => INTL_LOC[LANG] || 'en';
+function fmtFtIn(m) { // 18'-6 9/16" — làm tròn 1/16 inch
+    const s16 = Math.round(Math.abs(m) / 0.0254 * 16), sign = (m < 0 && s16 > 0) ? '-' : '';
+    const ft = Math.floor(s16 / 192), r = s16 - ft * 192, w = Math.floor(r / 16); let n = r % 16, d = 16;
+    while (n && n % 2 === 0) { n /= 2; d /= 2; }
+    return sign + ft + "'-" + w + (n ? ' ' + n + '/' + d : '') + '"';
+}
+function fLen(m) { // m = mét
+    const L = uLoc(), f = (v, k) => v.toLocaleString(L, { minimumFractionDigits: k, maximumFractionDigits: k });
+    switch (UNIT.len) {
+        case 'mm': return Math.round(m * 1000).toLocaleString(L) + ' mm';
+        case 'cm': return f(m * 100, 1) + ' cm';
+        case 'm': return f(m, 3) + ' m';
+        case 'in': return f(m / 0.0254, 2) + ' in';
+        case 'ft': return f(m / 0.3048, 3) + ' ft';
+        case 'ftin': return fmtFtIn(m);
+        default: { const mm = m * 1000; return mm >= 10000 ? (mm / 1000).toFixed(3) + ' m' : Math.round(mm).toLocaleString('vi') + ' mm'; }
+    }
+}
+const fLenHtml = (m) => { const s = fLen(m); return ['in', 'ft', 'ftin'].includes(UNIT.len) ? s + '<br><small style="opacity:.75;font-weight:500">' + Math.round(m * 1000).toLocaleString(uLoc()) + ' mm</small>' : s; };
+const lenUnitName = () => ({ auto: 'mm', mm: 'mm', cm: 'cm', m: 'm', in: 'in', ft: 'ft', ftin: 'ft-in' })[UNIT.len];
+const massName = () => (UNIT.mass === 't' ? (LANG === 'vi' ? 'tấn' : 't') : UNIT.mass);
+const massConv = (kg) => (UNIT.mass === 'lb' ? kg * 2.2046226 : UNIT.mass === 't' ? kg / 1000 : kg);
+function unitSyncUi() {
+    const vi = LANG === 'vi', set = (id, s) => { const e = $(id); if (e) e.textContent = s; };
+    set('u-title', '📐 ' + (vi ? 'Đơn vị đo' : 'Units')); set('u-len-l', vi ? 'Chiều dài' : 'Length'); set('u-mass-l', vi ? 'Khối lượng' : 'Mass');
+    set('u-p-mm', (vi ? 'Mét' : 'Metric') + ' · mm'); set('u-p-m', (vi ? 'Mét' : 'Metric') + ' · m'); set('u-p-ftin', (vi ? 'Mỹ' : 'US') + ' · ft-in'); set('u-p-in', (vi ? 'Mỹ' : 'US') + ' · inch');
+    set('u-auto', vi ? 'Tự động' : 'Auto'); set('u-t', vi ? 'tấn' : 't');
+    set('u-note', vi ? 'Áp dụng cho: số đo, toạ độ, hộp cắt, danh sách đo, thống kê khối lượng. Dữ liệu trong tệp IFC không bị đổi.' : 'Applies to: measurements, coordinates, clip box, measurement list, weight statistics. Data in the IFC file is not changed.');
+    const preset = { mm: ['mm', 'kg'], m: ['m', 'kg'], ftin: ['ftin', 'lb'], in: ['in', 'lb'] };
+    for (const b of document.querySelectorAll('#u-set [data-p]')) { const p = preset[b.dataset.p]; b.classList.toggle('on', UNIT.len === p[0] && UNIT.mass === p[1]); }
+    for (const b of document.querySelectorAll('#u-set [data-l]')) b.classList.toggle('on', b.dataset.l === UNIT.len);
+    const q = $('u-quick'); if (q) q.textContent = '📐 ' + (UNIT.len === 'auto' ? (vi ? 'Tự động' : 'Auto') : lenUnitName());
+    for (const b of document.querySelectorAll('#u-set [data-m]')) b.classList.toggle('on', b.dataset.m === UNIT.mass);
+}
+function unitApply() {
+    try { localStorage.setItem('ifc_u_len', UNIT.len); localStorage.setItem('ifc_u_mass', UNIT.mass); } catch (e) {}
+    unitSyncUi();
+    for (const l of measureLabels) if (l.len != null) l.el.innerHTML = fLenHtml(l.len);
+    try { window.__selMoreLang && window.__selMoreLang(); } catch (e) {}
+    try { $('coord-bar').classList.remove('show'); } catch (e) {}
+}
+for (const b of document.querySelectorAll('#u-set button')) b.onclick = () => {
+    if (b.dataset.p) { const p = { mm: ['mm', 'kg'], m: ['m', 'kg'], ftin: ['ftin', 'lb'], in: ['in', 'lb'] }[b.dataset.p]; UNIT.len = p[0]; UNIT.mass = p[1]; }
+    if (b.dataset.l) UNIT.len = b.dataset.l;
+    if (b.dataset.m) UNIT.mass = b.dataset.m;
+    unitApply();
+};
+$('u-quick').onclick = () => { const o = ['auto', 'mm', 'm', 'in', 'ft', 'ftin']; UNIT.len = o[(o.indexOf(UNIT.len) + 1) % o.length]; unitApply(); }; // nút nhanh khi đang đo: bấm để đổi vòng
+unitSyncUi();
+// Trả null: tệp IFC thường (đi tiếp đường cũ) · { file, name }: .ifczip đã giải nén · { done:true }: đã mở xong (hoặc đã báo lỗi)
+async function m3dRoute(file, displayName) {
+    const isDisk = !!(file && file.__disk), isBuffer = (file instanceof ArrayBuffer);
+    const fname = displayName || (isBuffer ? '' : file.name) || '';
+    let head = '';
+    if (!M3.KNOWN_EXT.test(fname)) { // tên không có đuôi quen (mở từ Zalo, Drive…) → nhận theo chữ ký đầu tệp
+        try {
+            head = isDisk ? diskHead(file.uri, 2048, file.__reader)
+                : isBuffer ? new TextDecoder('latin1').decode(new Uint8Array(file, 0, Math.min(2048, file.byteLength)))
+                : await file.slice(0, 2048).text();
+        } catch (e) {}
+    }
+    const fmt = M3.formatOf(fname, head);
+    if (fmt === 'ifc') return null;
+    const vi = LANG === 'vi', loading = $('loading'), loadingText = $('loading-text');
+    $('welcome').classList.add('hidden');
+    $('file-name').textContent = fname;
+    loadingText.textContent = t('reading');
+    loading.classList.add('show');
+    try {
+        const mb = (isDisk ? file.size : isBuffer ? file.byteLength : (file && file.size) || 0) / 1048576;
+        // v4.3: STEP lớn đọc theo đoạn ngay trong worker (Blob máy tính / nguồn Range của EasyPDF) → luồng chính không nạp tệp
+        const stepSrc = fmt === 'step' && mb * 1048576 > M3.STEP_BIG_BYTES
+            ? (isDisk && file.__file ? { blob: file.__file }
+                : isDisk && file.__reader && file.__reader.readChunkBin ? { url: file.__reader.url || null, size: file.__reader.size || file.size, reader: file.__reader }
+                : (!isBuffer && file instanceof Blob) ? { blob: file } : null)
+            : null;
+        const cap = stepSrc ? M3.PHONE_STEP_SRC_MAX_MB : M3.PHONE_MAX_MB[fmt];
+        // v4.2: GLB đọc theo khúc (không nạp cả tệp) khi nguồn đọc được từng đoạn → không áp trần dung lượng tệp, chỉ trần hình học
+        const rdr = isDisk && file.__reader && file.__reader.readChunkBin ? file.__reader : null;
+        const blob = isDisk ? file.__file : (!isBuffer && file instanceof Blob) ? file : null;
+        const glbSrc = fmt === 'gltf' && (rdr || blob) ? {
+            read: async (off, len) => {
+                if (blob) return new Uint8Array(await blob.slice(off, off + len).arrayBuffer());
+                const out = new Uint8Array(len); let p = 0;
+                while (p < len) { const u = rdr.readChunkBin(off + p, len - p); if (!u || !u.length) break; out.set(u.subarray(0, Math.min(u.length, len - p)), p); p += u.length; }
+                return p < len ? out.subarray(0, p) : out;
+            }
+        } : null;
+        // v4.3: điện thoại + STEP > 100 MB mà chưa tự chọn độ mịn → "Rất thô"; ẩn bu lông/ốc theo cài đặt
+        m3dStepDef = IS_PC ? 'mid' : (fmt === 'step' && mb > 100 ? 'xlow' : 'low'); m3dSyncSettings();
+        const opts = { unit: m3dOpt('unit', 'auto'), up: m3dOpt('up', 'z'), stepq: m3dOpt('stepq', m3dStepDef), stepSmallHide: m3dOpt('stepsmall', 'show') === 'hide', stepKind: m3dOpt('stepkind', 'off') === 'on', geomCapMB: IS_PC ? M3.GLB_GEOM_CAP_MB.pc : M3.GLB_GEOM_CAP_MB.phone };
+        let ir = null;
+        if (glbSrc) {
+            loadingText.textContent = vi ? '⏳ Đang đọc hình học GLB theo khúc (' + mb.toFixed(1) + ' MB)…' : '⏳ Reading GLB geometry in chunks (' + mb.toFixed(1) + ' MB)…';
+            try { ir = await M3.readGlbStream(glbSrc, fname, opts, { THREE }); }
+            catch (e) { if (e instanceof M3.MeshError) throw e; console.warn('GLB: đọc theo khúc lỗi → nạp cả tệp', e); ir = null; }
+        }
+        if (!ir && !IS_PC && cap && mb > cap) throw new Error(vi
+            ? 'tệp ' + Math.round(mb) + ' MB vượt mức điện thoại mở được với định dạng này (' + cap + ' MB). Hãy mở trên máy tính' + (fmt === 'gltf' ? '.' : ', hoặc xuất lại sang .glb / IFC.')
+            : 'the ' + Math.round(mb) + ' MB file is over the phone limit for this format (' + cap + ' MB). Open it on a PC' + (fmt === 'gltf' ? '.' : ', or re-export to .glb / IFC.'));
+        const buffer = (ir || stepSrc) ? null : isBuffer ? file
+            : isDisk ? (file.__file ? await file.__file.arrayBuffer() : file.__reader ? await file.__reader.readAll() : await fetchLocalFile(file))
+            : await file.arrayBuffer();
+        if (fmt === 'ifczip' && !ir) { const z = await M3.unzipFirst(buffer, /\.ifc$/i); return { file: z.buffer, name: z.name || fname.replace(/\.ifczip$/i, '.ifc') }; }
+        if (!ir && stepSrc) loadingText.textContent = vi ? '📑 Đang đọc tệp STEP theo đoạn (' + mb.toFixed(0) + ' MB, không nạp cả tệp)…' : '📑 Reading the STEP file in chunks (' + mb.toFixed(0) + ' MB, not loaded whole)…';
+        else if (!ir) loadingText.textContent = fmt === 'step'
+            ? (vi ? '⚙️ Đang dựng hình tệp STEP (' + mb.toFixed(1) + ' MB) — có thể mất vài chục giây, đừng thoát app…' : '⚙️ Building STEP geometry (' + mb.toFixed(1) + ' MB) — may take a while, keep the app open…')
+            : (vi ? '⏳ Đang dựng mô hình (' + mb.toFixed(1) + ' MB)…' : '⏳ Building the model (' + mb.toFixed(1) + ' MB)…');
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // v4.2: STEP lớn dựng theo mẻ → báo tiến độ + nút "Dừng, xem phần đã dựng"
+        const stopper = {}, stopBtn = $('loading-stop');
+        if (fmt === 'step' && stopBtn) { stopBtn.hidden = true; stopBtn.textContent = vi ? '⏹ Dừng · xem phần đã dựng' : '⏹ Stop · view what is built'; stopBtn.onclick = () => { stopBtn.disabled = true; try { stopper.stop && stopper.stop(); } catch (e) {} }; }
+        const progress = fmt !== 'step' ? null : ({ done, n, eta }) => {
+            if (!n) return;
+            if (stopBtn && done > 0) { stopBtn.hidden = false; stopBtn.disabled = false; }
+            const left = eta == null ? '' : eta > 90 ? (vi ? ' · còn ~' + Math.round(eta / 60) + ' phút' : ' · ~' + Math.round(eta / 60) + ' min left') : (vi ? ' · còn ~' + Math.max(1, Math.round(eta)) + ' giây' : ' · ~' + Math.max(1, Math.round(eta)) + ' s left');
+            loadingText.textContent = (vi ? '⚙️ STEP lớn (' + mb.toFixed(0) + ' MB) dựng theo mẻ: ' : '⚙️ Large STEP (' + mb.toFixed(0) + ' MB) in batches: ') + done + '/' + n + ' · ' + Math.round(done / n * 100) + '%' + left;
+        };
+        try { if (!ir) ir = await M3.readMesh(fmt, buffer, fname, opts, { THREE, phone: !IS_PC, progress, stopper, keepBuffer: isBuffer, lowMem: !IS_PC && !(navigator.deviceMemory >= 8),
+                source: stepSrc, vi, status: (s) => { loadingText.textContent = s; },
+                note: (s) => toast(s, 6000) }); }
+        finally { if (stopBtn) stopBtn.hidden = true; }
+        disposeCurrentModel();
+        const { group: model, stats } = M3.buildGroup(ir, { THREE, WEBIFC, GroupClass: FRAG_GROUP, FragClass: FRAG, ...m3dMaterials(fmt) });
+        model.name = fname;
+        fragments.groups.set(model.uuid, model);
+        for (const item of model.items) { fragments.list.set(item.id, item); item.mesh.uuid = item.id; item.group = model; }
+        fragments.onFragmentsLoaded.trigger(model);
+        // từ đây giống đoạn cuối của loadIfcFile
+        currentModel = model;
+        indexed = false;
+        world.scene.three.add(model);
+        for (const frag of model.items) world.meshes.add(frag.mesh);
+        model.updateMatrixWorld(true);
+        model.traverse((o) => { o.matrixAutoUpdate = false; });
+        await packProperties(model);
+        autoAdaptResolution(model);
+        boxer.reset();
+        boxer.add(model);
+        modelBox = boxer.get().clone();
+        boxer.reset();
+        fitView(true);
+        $('zoom-btns').classList.add('show');
+        M3.clearStepTrail(); // dựng xong an toàn → xoá dấu vết
+        const loose = fmt === 'stl' || fmt === 'obj' || fmt === 'fbx'; // tệp không ghi (hoặc ghi không chắc) đơn vị, trục đứng
+        m3dState = (loose || fmt === 'step') ? { fmt, file, name: fname } : null;
+        document.body.classList.add('m3d');
+        document.body.classList.toggle('m3d-loose', loose);
+        document.body.classList.toggle('m3d-step', fmt === 'step');
+        loading.classList.remove('show');
+        const sz = modelBox.getSize(new THREE.Vector3());
+        const dims = [sz.x, sz.z, sz.y].map((v) => v >= 1 ? (Math.round(v * 100) / 100) + ' m' : Math.round(v * 1000) + ' mm').join(' × ');
+        toast((vi ? '✅ ' + stats.items.toLocaleString(LANG) + ' cấu kiện · ' + stats.tris.toLocaleString(LANG) + ' tam giác · ' : '✅ ' + stats.items.toLocaleString(LANG) + ' parts · ' + stats.tris.toLocaleString(LANG) + ' triangles · ') + dims
+            + (loose ? (vi ? ' — sai kích thước? Đổi đơn vị trong ⚙️' : ' — wrong size? Change the unit in ⚙️') : '')
+            + (ir.partial && ir.partial.oom ? (vi ? '\n🧠 Hết RAM ở mẻ ' + ir.partial.done + '/' + ir.partial.n + ' — hiển thị phần đã dựng, mô hình CHƯA ĐỦ. Đóng bớt app khác rồi mở lại.' : '\n🧠 Out of RAM at batch ' + ir.partial.done + '/' + ir.partial.n + ' — showing what was built, model is INCOMPLETE. Close other apps and retry.') : ir.partial ? (vi ? '\n⏹ Đã dừng ở mẻ ' + ir.partial.done + '/' + ir.partial.n + ' — mô hình CHƯA ĐỦ.' : '\n⏹ Stopped at batch ' + ir.partial.done + '/' + ir.partial.n + ' — model is INCOMPLETE.') : '')
+            + (ir.merged ? (vi ? '\n🧩 Gộp ' + ir.merged.from.toLocaleString(LANG) + ' chi tiết nhỏ thành ' + ir.merged.to + ' nhóm cho vừa RAM điện thoại (chi tiết lớn vẫn chọn riêng được).' : '\n🧩 Merged ' + ir.merged.from.toLocaleString(LANG) + ' small parts into ' + ir.merged.to + ' groups to fit phone RAM (large parts stay selectable).') : '')
+            + (ir.bad ? (vi ? '\n⚠️ ' + ir.bad + ' mẻ không dựng được (thiếu một phần).' : '\n⚠️ ' + ir.bad + ' batch(es) failed (some parts missing).') : '')
+            + (ir.cached ? (vi ? '\n⚡ Mở nhanh từ bộ đệm.' : '\n⚡ Opened from cache.') : '')
+            + (ir.kindStat ? (vi ? '\n🎨 Tô màu theo loại: 🟧 bu lông/ốc ' : '\n🎨 Colour by type: 🟧 fasteners ') + ir.kindStat[1].toLocaleString(LANG)
+                + (vi ? ' · 🟩 khí nén ' : ' · 🟩 pneumatic ') + ir.kindStat[2].toLocaleString(LANG)
+                + (vi ? ' · 🟦 khung/giá ' : ' · 🟦 frames/brackets ') + ir.kindStat[3].toLocaleString(LANG)
+                + (vi ? ' · 🟪 điện/động cơ ' : ' · 🟪 electric/motor ') + ir.kindStat[4].toLocaleString(LANG)
+                + (vi ? ' · còn lại giữ màu gốc ' : ' · rest keep file colour ') + ir.kindStat[0].toLocaleString(LANG) : '')
+            + (ir.skipped ? (vi ? '\n🔩 Đã ẩn ' + ir.skipped.toLocaleString(LANG) + ' bu lông/ốc/vít (⚙️ để hiện lại).' : '\n🔩 Hid ' + ir.skipped.toLocaleString(LANG) + ' bolts/nuts/screws (⚙️ to show).') : '')
+            + (ir.dropped ? (vi ? '\n🪶 Chế độ nhẹ: bỏ ' + ir.dropped.toLocaleString(LANG) + ' chi tiết nhỏ nhất cho vừa RAM.' : '\n🪶 Light mode: skipped the ' + ir.dropped.toLocaleString(LANG) + ' smallest parts to fit RAM.') : ''),
+            (loose || ir.partial || ir.bad || ir.dropped || ir.merged || ir.skipped || ir.kindStat) ? 8000 : 4200);
+    } catch (err) {
+        console.error(err);
+        const code = (err instanceof M3.MeshError) ? String(err.message) : '';
+        let msg = code === 'extbin' ? (vi ? 'tệp .gltf này cần tệp .bin đi kèm nên không mở riêng được — hãy xuất lại dạng .glb (một tệp).' : 'this .gltf needs its separate .bin file — re-export as .glb (single file).')
+            : code === 'badgltf' ? (vi ? 'tệp glTF không hợp lệ.' : 'not a valid glTF file.')
+            : code === 'empty' ? (vi ? 'tệp không có khối hình nào hiển thị được.' : 'the file has no displayable geometry.')
+            : code === 'cancel' ? (vi ? 'đã dừng trước khi dựng xong mẻ đầu tiên.' : 'stopped before the first batch finished.')
+            : code.startsWith('badfbx') ? (vi ? 'không đọc được tệp FBX này' + (code.length > 7 ? ' (' + code.slice(7) + ')' : '') + '. FBX cũ hơn bản 7.0 không hỗ trợ — hãy xuất lại FBX 2014+ hoặc .glb.' : 'could not read this FBX file. FBX older than 7.0 is not supported — re-export as FBX 2014+ or .glb.')
+            : code.startsWith('step:') || code === 'badstep' ? (vi ? 'không dựng được hình từ tệp STEP này' + (code.length > 7 ? ' (' + code.slice(5) + ')' : '') + '.' : 'could not build geometry from this STEP file.')
+            : (err && err.message) ? String(err.message).slice(0, 200) : t('errUnknown');
+        if (/memory|allocat|abort|out of/i.test(msg)) msg = vi ? 'hết bộ nhớ (RAM). Đóng bớt app khác, hoặc mở tệp này trên máy tính.' : 'out of memory (RAM). Close other apps, or open this file on a PC.';
+        loadingText.textContent = t('errOpen') + msg;
+        setTimeout(() => loading.classList.remove('show'), 6000);
+        if (!currentModel) $('welcome').classList.remove('hidden');
+    }
+    return { done: true };
+}
+
 async function loadIfcFile(file, displayName) {
+    { // v3.17: tệp không phải IFC thường → mesh3d; .ifczip → giải nén rồi đi tiếp như .ifc
+        const pre = await m3dRoute(file, displayName);
+        if (pre && pre.done) return;
+        if (pre) { file = pre.file; displayName = pre.name; }
+    }
     const isDisk   = !!(file && file.__disk);
     const isBuffer = (file instanceof ArrayBuffer);
     const fname = displayName || (isDisk ? file.name : (isBuffer ? 'Mô hình IFC' : file.name));
@@ -1100,10 +1830,14 @@ async function loadIfcFile(file, displayName) {
 
     try {
         const diskSrc = isDisk ? file : null;
-        let buffer = isDisk ? null : (isBuffer ? file : await file.arrayBuffer());
+        // v3.10: File/Blob lớn sẽ đi bộ đọc nhanh → đọc thẳng từ Blob theo khúc, KHÔNG chép cả file vào bộ nhớ JS
+        const mbIn = (isDisk ? diskSrc.size : isBuffer ? file.byteLength : (file && file.size) || 0) / 1048576;
+        const wantFast = fastWanted(mbIn, fname); // gọi MỘT lần (hàm có tác dụng phụ: cờ chống thoát app)
+        let blobFile = (!isDisk && !isBuffer && wantFast && file instanceof Blob) ? file : null;
+        let buffer = (isDisk || blobFile) ? null : (isBuffer ? file : await file.arrayBuffer());
         file = null;
 
-        const mb = (isDisk ? diskSrc.size : buffer.byteLength) / 1048576;
+        const mb = mbIn;
         const lite = $('lite-mode-cb').checked;
         // v2.8.1: cờ "đang mở dở" ghi vào localStorage TRƯỚC khi phân tích. Nếu Android
         // giết app giữa chừng (không có lỗi nào bắt được), cờ còn nguyên → lần mở sau
@@ -1115,15 +1849,18 @@ async function loadIfcFile(file, displayName) {
         // ── GÓI NHẸ .ifclite? (6 byte đầu = 'IFCL1\n') — nạp thẳng, khỏi parse IFC ──
         const head6 = isDisk
             ? diskHead(diskSrc.uri, 6, diskSrc.__reader)
+            : blobFile ? await blobFile.slice(0, 6).text()
             : new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(6, buffer.byteLength)));
         if (isDisk && head6 === IFCLITE_MAGIC) {
             buffer = diskSrc.__reader ? await diskSrc.__reader.readAll() : await fetchLocalFile(diskSrc);
         }
+        if (blobFile && head6 === IFCLITE_MAGIC) { buffer = await blobFile.arrayBuffer(); blobFile = null; }
         let model;
         let liteBundle = false;
         let skipPack = false;
         let liteEffective = false;
         let heavyAsked = false, heavyLevel = 0;
+        let frameInfo = null; // v3.06: { minKg, kept, dropped } khi mở ở chế độ ② khung chính
         if (head6 === IFCLITE_MAGIC) {
             liteBundle = true;
             loadingText.textContent = (LANG === 'vi')
@@ -1142,6 +1879,12 @@ async function loadIfcFile(file, displayName) {
             propPack = { segs: [pk.text], index, byType, names };
             wirePropPack(model);
         } else {
+        // ── v3.10: BỘ ĐỌC NHANH — file nặng trên điện thoại, IFC dạng mặt lưới (Tekla…): không qua web-ifc ──
+        const fastModel = wantFast ? await tryFastOpen(isDisk ? diskSrc : (blobFile ? { size: blobFile.size, __file: blobFile } : null), buffer, fname, loadingText, mbIn) : null;
+        if (fastModel) {
+            model = fastModel; buffer = null; blobFile = null; skipPack = true; liteEffective = true;
+        } else {
+        if (blobFile) { loadingText.textContent = t('reading'); buffer = await blobFile.arrayBuffer(); blobFile = null; } // đọc nhanh không dùng được → đường cũ cần cả file
         // ── FILE NẶNG trên điện thoại: hỏi ngay (không quét file — an toàn RAM) ──
         heavyAsked = false;
         heavyLevel = 0; // 0 đầy đủ · 1 ẩn bu lông & mối hàn (đường tiết kiệm RAM)
@@ -1200,14 +1943,15 @@ async function loadIfcFile(file, displayName) {
                 loadingText.textContent = diag;
             }, 45000);
             try {
+                frameInfo = heavyLevel === 2 ? { minKg: FRAME_MIN_KG } : null;
                 if (useDisk) {
-                    const npDisk = hugeNoProps || mb >= HUGE_MB;
-                    const stripD = [...(heavyLevel > 0 ? STRIP_FASTENERS : []), ...(npDisk ? STRIP_PROPS : [])];
-                    model = await openIfcFromDisk(diskSrc, fname, npDisk, stripD.length ? stripD : null);
+                    const npDisk = hugeNoProps || mb >= HUGE_MB || !!frameInfo;
+                    const stripD = frameInfo ? [] : [...(heavyLevel > 0 ? STRIP_FASTENERS : []), ...(npDisk ? STRIP_PROPS : [])];
+                    model = await openIfcFromDisk(diskSrc, fname, npDisk, stripD.length ? stripD : null, frameInfo);
                     skipPack = true;
-                } else if (!IS_PC && heavyLevel === 1 && !hugeTried) {
-                    const stripH = [...STRIP_FASTENERS, ...(hugeNoProps ? STRIP_PROPS : [])];
-                    model = await loadIfcHuge(holder, fname, hugeNoProps, stripH); // đường tiết kiệm RAM
+                } else if (!IS_PC && heavyLevel >= 1 && !hugeTried) {
+                    const stripH = frameInfo ? [] : [...STRIP_FASTENERS, ...(hugeNoProps ? STRIP_PROPS : [])];
+                    model = await loadIfcHuge(holder, fname, hugeNoProps || !!frameInfo, stripH, frameInfo); // đường tiết kiệm RAM
                     skipPack = true;
                 } else {
                     model = await ifcLoader.load(holder.buf, true, fname);
@@ -1217,7 +1961,9 @@ async function loadIfcFile(file, displayName) {
                 console.warn('load lỗi ở mức', heavyLevel, ':', err);
                 try { ifcLoader.cleanUp(); } catch (e2) {}
                 await new Promise(r => setTimeout(r, 250));
-                if (!IS_PC && heavyLevel === 1 && !hugeTried && holder.buf) {
+                // v3.10: lỗi ĐỌC FILE (luồng đứt, Range hỏng) không phải thiếu RAM → thử chế độ nhẹ hơn cũng vô ích, báo thẳng
+                if (/đọc đứt|mới đọc|đọc rỗng|Range|XMLHttpRequest|không tuần tự/i.test(String((err && err.message) || err))) throw err;
+                if (!IS_PC && heavyLevel >= 1 && !hugeTried && holder.buf) {
                     // đường tiết kiệm hỏng NGAY từ đầu (API lệch?) — file còn nguyên → dùng đường chuẩn
                     hugeTried = true;
                     console.warn('rơi về đường nạp chuẩn');
@@ -1234,10 +1980,22 @@ async function loadIfcFile(file, displayName) {
                     await new Promise(r => setTimeout(r, 350));
                     continue;
                 }
+                if (!IS_PC && heavyLevel === 1 && (useDisk || holder.buf)) { // v3.06: ① vẫn thiếu RAM → tự thử ② khung chính
+                    heavyLevel = 2; hugeTried = false;
+                    applyHeavyLevel(2);
+                    const msg = (LANG === 'vi')
+                        ? '⚠️ Vẫn thiếu bộ nhớ — tự thử lại: ② chỉ khung chính'
+                        : '⚠️ Still out of memory — auto-retrying: ② main frame only';
+                    toast(msg, 5200);
+                    loadingText.textContent = msg;
+                    await new Promise(r => setTimeout(r, 350));
+                    continue;
+                }
                 throw err;
             } finally { clearTimeout(parseWatch); }
         }
         holder.buf = null; // thả bản JS (đường tiết kiệm đã tự thả từ sớm)
+        } // hết nhánh web-ifc (v3.10: khi bộ đọc nhanh không dùng được)
         } // hết nhánh IFC thường (else của .ifclite)
         currentModel = model;
         indexed = false;
@@ -1265,6 +2023,9 @@ async function loadIfcFile(file, displayName) {
         const nFrag = model.items.length;
         const nItems = model.data ? model.data.size : 0;
         toast(t(IS_PC ? 'loadedPC' : 'loaded', nItems.toLocaleString(LANG), nFrag.toLocaleString(LANG), liteEffective), 3800);
+        if (frameInfo && frameInfo.kept != null) setTimeout(() => toast((LANG === 'vi')
+            ? '🏗️ Chế độ khung chính: ' + frameInfo.kept.toLocaleString(LANG) + ' cấu kiện ≥ ' + frameInfo.minKg + ' kg. Đã khóa ' + frameInfo.dropped.toLocaleString(LANG) + ' bu lông & chi tiết nhỏ.'
+            : '🏗️ Main-frame mode: ' + frameInfo.kept.toLocaleString(LANG) + ' parts ≥ ' + frameInfo.minKg + ' kg. ' + frameInfo.dropped.toLocaleString(LANG) + ' bolts & small parts locked.', 6000), 4000);
     } catch (err) {
         try { if (!IS_PC) localStorage.removeItem('ifc_inflight'); } catch (e2) {} // lỗi ĐƯỢC BẮT → app còn sống → xóa cờ
         console.error(err);
@@ -1279,6 +2040,7 @@ async function loadIfcFile(file, displayName) {
 }
 
 function disposeCurrentModel() {
+    try { dataReset(); } catch (e) {}
     clearSelection();
     clearAllMeasurements();
     clearSearchHL();
@@ -1288,6 +2050,7 @@ function disposeCurrentModel() {
     isolatedBox = null;
     nameIndex = null;
     dimmedByFrag = null;
+    m3dState = null; document.body.classList.remove('m3d', 'm3d-loose', 'm3d-step'); // v3.17
     $('search-result').textContent = '';
     if (sectionOn) toggleSection(false);
     if (!currentModel) return;
@@ -1296,6 +2059,10 @@ function disposeCurrentModel() {
         // đổi file nhiều lần là RAM chồng chất. Xóa thủ công trước khi hủy mô hình.
         try { delete indexer.relationMaps[currentModel.uuid]; } catch (e) {}
         propPack = null; // thả kho thuộc tính nén của mô hình cũ
+        if (fastState && fastState.display) { try { fastState.display.dispose(); } catch (e) {} } // v3.10b: lớp hiển thị gộp
+        fastState = null; // v3.10: thả dữ liệu bộ đọc nhanh
+        try { filterReset(); statusState.colorOn = false; statusState.applied = null; clipBoxPlanes = []; clipBase = null; applyClipPlanes(); $('clipbox-bar').classList.remove('show'); qrStop(); } catch (e) {} // v3.11
+        try { updateBoltChip(); } catch (e) {}
         segCache.clear();
         for (const frag of currentModel.items) world.meshes.delete(frag.mesh);
         world.scene.three.remove(currentModel);
@@ -1331,7 +2098,7 @@ let zoomFast = false;
 try { zoomFast = localStorage.getItem('ifc_zoomfast') === '1'; } catch (e) {}
 function applyZoomMode() {
     const btn = $('btn-zoom-mode');
-    btn.textContent = zoomFast ? '⚡' : '🎯';
+    btn.innerHTML = ic(zoomFast ? 'bolt' : 'target');
     btn.classList.toggle('fast', zoomFast);
 }
 applyZoomMode();
@@ -1400,6 +2167,8 @@ container.addEventListener('pointerup', async (e) => {
     selecting = true;
     try {
         syncPointer(e);
+        leanHit = null;
+        if (isLean()) { leanHit = leanPick(e); if (leanHit) await leanEnsure([leanHit.id]); } // v3.11: dựng khối của cấu kiện vừa chạm
         if (facePick) { await pickFaceTap(); }        // đang chọn MẶT (đo điểm–mặt / đặt mặt cắt)
         else if (measureMode) { await addMeasurePoint(); }
         else { await tapSelect(); }
@@ -1414,7 +2183,8 @@ async function ensureIndexed(msgKey) {
     toast(t(msgKey || 'indexing'), 5000);
     indexingPromise = (async () => {
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        await indexer.process(currentModel);
+        fastSkipHeavy = !!fastState; // v3.10: chế độ đọc nhanh — chỉ lập chỉ mục quan hệ nhẹ (cụm), Pset tra riêng
+        try { await indexer.process(currentModel); } finally { fastSkipHeavy = false; }
         indexed = true;
     })();
     try { await indexingPromise; } finally { indexingPromise = null; }
@@ -1501,12 +2271,20 @@ async function tapSelect() {
     try {
         // Bắn tia LẤY chi tiết bị chạm — KHÔNG tô màu (caster này chính là raycaster engine dùng)
         const hit = caster.castRay();
+        // v3.11 chế độ gọn: cấu kiện trên lớp hiển thị gần hơn (hoặc tia engine không trúng gì) → chọn theo lớp hiển thị
+        if (leanHit && (!hit || !hit.object || hit.distance == null || leanHit.dist <= hit.distance + 0.02)) { await selectItem(leanHit.id); return; }
         if (!hit || !hit.object) { clearSelection(); return; }
         const frag = hit.object.fragment;
         if (!frag || hit.instanceId == null) { clearSelection(); return; }
-        let id = frag.getItemID(hit.instanceId);
+        const id = frag.getItemID(hit.instanceId);
         if (id == null) { clearSelection(); return; }
-
+        await selectItem(id);
+    } catch (e) { console.warn('select:', e); }
+}
+// v3.10: tách phần "chọn theo mã cấu kiện" (dùng cho chạm và cho kiểm thử tự động)
+async function selectItem(id) {
+    if (!currentModel) return;
+    try {
         let map; // fragment-map của lựa chọn (phục vụ Ẩn / Cô lập / Zoom)
         // Chế độ CỤM: nâng lựa chọn lên cả tổ hợp chứa chi tiết vừa chạm
         if (selMode === 'assembly') {
@@ -1515,16 +2293,20 @@ async function tapSelect() {
             if (top !== id) {
                 // Chạm lại đúng cụm đang chọn → khỏi dựng lại khung
                 if (top === lastAsmTop && selectedID === top && currentSelMap) return;
-                map = currentModel.getFragmentMap(collectDescendants(top));
+                const desc = collectDescendants(top);
+                await leanEnsure(desc);
+                map = currentModel.getFragmentMap(desc);
                 id = top;
                 lastAsmTop = top;
             } else {
                 lastAsmTop = null;
+                await leanEnsure([id]);
                 map = currentModel.getFragmentMap([id]);
                 toast(t('noAsm'), 2200);
             }
         } else {
             lastAsmTop = null;
+            await leanEnsure([id]);
             map = currentModel.getFragmentMap([id]);
         }
 
@@ -1547,6 +2329,7 @@ $('chip-zoomsel').onclick = () => {
 };
 
 function clearSelection() {
+    try { window.__closeSelMore && window.__closeSelMore(); } catch (e) {} // v3.15
     selectedID = null;
     selSphere = null;
     lastAsmTop = null;
@@ -1574,7 +2357,9 @@ $('chip-clear').onclick = clearSelection;
 $('chip-hide').onclick = () => {
     const map = currentSelMap;
     if (!map || !Object.keys(map).length) return;
+    if (isLean()) { for (const id of selIdSet()) fastState.hidden.add(id); } // v3.11
     hider.set(false, map);
+    fastDisplaySync(); // v3.10b
     clearSelection();
 };
 $('chip-isolate').onclick = () => {
@@ -1589,7 +2374,9 @@ $('chip-isolate').onclick = () => {
         boxer.reset();
     } catch (e) { console.warn('isolate-box:', e); }
 
+    if (isLean()) { const keep = selIdSet(), h = fastState.hidden; h.clear(); for (const id of fastState.dispIds) if (!keep.has(id)) h.add(id); } // v3.11
     hider.isolate(map);
+    fastDisplaySync(); // v3.10b
     isolated = true;
     isolatedBox = (box && isFinite(box.min.x)) ? box : null;
 
@@ -1601,8 +2388,16 @@ $('chip-isolate').onclick = () => {
     if (sectionOn) applySection($('section-slider').value); // mặt cắt bám theo dải cao độ mới
     toast(t('isolating'));
 };
+$('chip-bolts').onclick = () => fastShowBoltsOfSelection(); // v3.10: bu lông của cụm đang chọn (chế độ đọc nhanh)
+// v3.10: móc nhỏ phục vụ kiểm thử tự động (chọn theo mã, mở thuộc tính, hiện bu lông) — không ảnh hưởng người dùng
+window.__ifcTest = { UNIT, fLen: (m) => fLen(m), fmtKg: (x) => fmtKg(x), massName: () => massName(), measureTest: (a, b) => { const A = new THREE.Vector3(...a); pendingPt = { p: A, marker: markerAt(A) }; finishMeasure(new THREE.Vector3(...b)); return measureLabels[measureLabels.length - 1].el.innerText; }, labels: () => measureLabels.map((l) => l.el.innerText), selectItem: (id) => selectItem(id), showBolts: () => fastShowBoltsOfSelection(), props: () => $('chip-props').onclick(),
+    zoomSel: () => $('chip-zoomsel').onclick(), state: () => fastState, model: () => currentModel, selected: () => selectedID, hide: () => $('chip-hide').onclick(), world: () => world, runSearch: () => runSearch(),
+    isolate: () => $('chip-isolate').onclick(), showAll: () => $('btn-showall').onclick(), renderInfo: () => { try { return world.renderer.three.info.render; } catch (e) { return null; } } };
 $('btn-showall').onclick = () => {
+    if (isLean()) fastState.hidden.clear(); // v3.11
+    filterState.offF.clear(); filterState.offC.clear(); filterState.offP.clear(); filterState.hidden.clear(); if (clipBoxPlanes.length) clipBoxOff(); // v3.11
     hider.set(true);
+    fastDisplaySync(); // v3.10b
     isolated = false;
     isolatedBox = null;
     clearSearchDim(false);
@@ -1633,11 +2428,12 @@ $('chip-props').onclick = async () => {
             ]});
         }
         // Pset qua quan hệ IsDefinedBy — lập chỉ mục lười (chỉ chạy khi cần lần đầu)
-        if (!indexed) {
+        // v3.10: chế độ đọc nhanh tra thẳng chỉ mục đảo gọn (không cần lập chỉ mục engine)
+        if (!indexed && !fastState) {
             body.innerHTML = '<div class="flp-empty">' + t('indexing') + '</div>';
             await ensureIndexed();
         }
-        const psetIDs = indexer.getEntityRelations(currentModel, selectedID, 'IsDefinedBy') || [];
+        const psetIDs = fastState ? fastState.lp.psetsOf(selectedID) : (indexer.getEntityRelations(currentModel, selectedID, 'IsDefinedBy') || []);
         for (const pid of psetIDs) {
             const def = await currentModel.getProperties(pid).catch(() => null);
             if (!def) continue;
@@ -1863,13 +2659,15 @@ function ifcCoords(p) {
     try { q.applyMatrix4(new THREE.Matrix4().copy(currentModel.coordinationMatrix).invert()); } catch (e) {}
     return { x: q.x, y: -q.z, z: q.y };
 }
-const fmtM = (v) => (Math.round(v * 1000) / 1000).toLocaleString(LANG === 'vi' ? 'vi' : 'en', { minimumFractionDigits: 3 });
+const fmtM = (v) => (Math.round(v * 1000) / 1000).toLocaleString(INTL_LOC[LANG] || 'en', { minimumFractionDigits: 3 });
 function showCoords(p, pPrev) {
     const c = ifcCoords(p);
-    let html = `X ${fmtM(c.x)} · Y ${fmtM(c.y)} · Z ${fmtM(c.z)} m`;
+    const au = UNIT.len === 'auto';
+    let html = au ? `X ${fmtM(c.x)} · Y ${fmtM(c.y)} · Z ${fmtM(c.z)} m` : `X ${fLen(c.x)} · Y ${fLen(c.y)} · Z ${fLen(c.z)}`;
     if (pPrev) {
         const a = ifcCoords(pPrev);
-        html += `<span style="color:#fbbf24;">ΔX ${fmtM(c.x - a.x)} · ΔY ${fmtM(c.y - a.y)} · ΔZ ${fmtM(c.z - a.z)}</span>`;
+        html += au ? `<span style="color:#fbbf24;">ΔX ${fmtM(c.x - a.x)} · ΔY ${fmtM(c.y - a.y)} · ΔZ ${fmtM(c.z - a.z)}</span>`
+            : `<span style="color:#fbbf24;">ΔX ${fLen(c.x - a.x)} · ΔY ${fLen(c.y - a.y)} · ΔZ ${fLen(c.z - a.z)}</span>`;
     }
     const bar = $('coord-bar');
     bar.innerHTML = '<span>' + html.replace('<span', '</span><span') + '</span>';
@@ -1970,6 +2768,11 @@ function refreshMeasureHint() {
     if (measureType === 'pl') k = pendingPt ? 'hintPL2' : 'hintPL';
     else if (measureType === 'pf') k = pendingPt ? 'hintPF2' : 'hintPF';
     else if (measureType === 'bc') k = pendingPt ? 'hintBC2' : 'hintBC';
+    if (measureType === 'ang') { // v3.11
+        const n = angPts.length;
+        $('measure-hint').textContent = LANG === 'vi' ? ['∠ Chạm điểm thứ nhất (đầu cạnh 1)', '∠ Chạm ĐỈNH của góc', '∠ Chạm điểm thứ ba (đầu cạnh 2)'][n] : ['∠ Tap the first point (end of side 1)', '∠ Tap the VERTEX of the angle', '∠ Tap the third point (end of side 2)'][n];
+        return;
+    }
     $('measure-hint').textContent = t(k);
 }
 
@@ -1985,11 +2788,12 @@ function finishMeasure(p2, extras) {
     const el = document.createElement('div');
     el.className = 'measure-label';
     const mm = a.p.distanceTo(p2) * 1000;
-    el.textContent = mm >= 10000 ? (mm / 1000).toFixed(3) + ' m' : Math.round(mm).toLocaleString('vi') + ' mm';
+    el.innerHTML = fLenHtml(mm / 1000);
     document.body.appendChild(el);
-    const label = { el, p1: a.p.clone(), p2: p2.clone() };
+    const label = { el, p1: a.p.clone(), p2: p2.clone(), len: mm / 1000 };
     measureLabels.push(label);
     measurements.push({ m1: a.marker, m2, line, label, extras: extras || [] });
+    measureLog.push({ no: measureLog.length + 1, mm, kind: measureType }); // v3.02: nhật ký phép đo để xuất bảng
     refreshMeasureHint();
 }
 
@@ -2028,6 +2832,7 @@ async function addMeasurePoint() {
     const hit = caster.castRay();
     if (!hit) { toast(t('missModel')); return; }
     if (navigator.vibrate) try { navigator.vibrate(18); } catch (e) {}
+    if (measureType === 'ang') { angleTap(applySnap(hit)); return; } // v3.11: đo góc 3 điểm
 
     // ── Điểm THỨ NHẤT ──
     if (!pendingPt) {
@@ -2078,8 +2883,31 @@ async function addMeasurePoint() {
     finishMeasure(p);
 }
 
+// v3.11: ĐO GÓC 3 điểm — A, đỉnh B, C → góc ABC
+let angPts = []; // [{p, marker}]
+function angReset() { for (const a of angPts) { measureGroup.remove(a.marker); a.marker.material?.dispose(); } angPts = []; }
+function angleTap(p) {
+    angPts.push({ p, marker: markerAt(p) });
+    showCoords(p, angPts.length > 1 ? angPts[angPts.length - 2].p : null);
+    if (angPts.length < 3) { refreshMeasureHint(); return; }
+    const [A, B, C] = angPts; angPts = [];
+    const u = A.p.clone().sub(B.p), v = C.p.clone().sub(B.p);
+    if (u.length() < 1e-6 || v.length() < 1e-6) { for (const a of [A, B, C]) { measureGroup.remove(a.marker); a.marker.material?.dispose(); } toast(LANG === 'vi' ? 'Ba điểm trùng nhau — đo lại.' : 'Points coincide — try again.'); refreshMeasureHint(); return; }
+    const deg = THREE.MathUtils.radToDeg(u.angleTo(v));
+    const mk = (a, b) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0x22d3ee, depthTest: false })); l.renderOrder = 998; measureGroup.add(l); return l; };
+    const l1 = mk(B.p, A.p), l2 = mk(B.p, C.p);
+    const el = document.createElement('div'); el.className = 'measure-label'; el.textContent = '∠ ' + deg.toFixed(1) + '°';
+    document.body.appendChild(el);
+    const label = { el, p1: B.p.clone(), p2: B.p.clone() };
+    measureLabels.push(label);
+    measurements.push({ m1: A.marker, m2: B.marker, line: l1, label, extras: [l2, C.marker] });
+    measureLog.push({ no: measureLog.length + 1, mm: 0, deg, kind: 'ang' });
+    refreshMeasureHint();
+}
+
 // ↩️ Hoàn tác: bỏ điểm đang chờ trước, không thì bỏ phép đo gần nhất
 function undoMeasure() {
+    if (angPts.length) { const a = angPts.pop(); measureGroup.remove(a.marker); a.marker.material?.dispose(); refreshMeasureHint(); return; } // v3.11
     if (pendingPt) {
         measureGroup.remove(pendingPt.marker);
         pendingPt.marker.material?.dispose();
@@ -2096,6 +2924,7 @@ function undoMeasure() {
     }
     const m = measurements.pop();
     if (!m) return;
+    measureLog.pop();
     for (const o of [m.m1, m.m2, m.line, ...(m.extras || [])]) {
         measureGroup.remove(o);
         o.geometry?.dispose(); o.material?.dispose();
@@ -2127,6 +2956,8 @@ $('btn-measure').onclick = () => {
     $('measure-hint').classList.toggle('show', measureMode);
     $('snap-bar').classList.toggle('show', measureMode);
     $('mode-bar').classList.toggle('show', measureMode);
+    $('u-quick').classList.toggle('show', measureMode); unitSyncUi();
+    document.body.classList.toggle('meas', measureMode); // v3.15: đang đo → ẩn thanh chọn cấu kiện (cùng nằm ở đáy)
     if (!measureMode) {
         clearAllMeasurements();
         pendingAxis = null; // đường trục đã nằm trong measureGroup — clearAll dọn sạch
@@ -2140,6 +2971,7 @@ $('btn-measure').onclick = () => {
 for (const chip of document.querySelectorAll('#mode-bar .snap-chip[data-mmode]')) {
     chip.onclick = () => {
         measureType = chip.dataset.mmode;
+        angReset(); // v3.11
         for (const c of document.querySelectorAll('#mode-bar .snap-chip[data-mmode]')) c.classList.toggle('on', c === chip);
         // đổi kiểu giữa chừng → bỏ điểm đang chờ + thoát chế độ chọn mặt (nếu có)
         if (pendingPt) { measureGroup.remove(pendingPt.marker); pendingPt.marker.material?.dispose(); pendingPt = null; }
@@ -2297,7 +3129,7 @@ function toggleSection(on) {
     sectionOn = on;
     $('btn-section').classList.toggle('on', on);
     $('section-ui').classList.toggle('show', on);
-    world.renderer.three.clippingPlanes = on ? [sectionPlane] : [];
+    applyClipPlanes(); // v3.11: mặt cắt + hộp cắt dùng chung danh sách mặt phẳng
     if (on) applySection($('section-slider').value);
     else if (facePick === 'section') { facePick = null; clearFaceHL(); $('sec-pick').classList.remove('on'); }
 }
@@ -2457,7 +3289,7 @@ function renderNeedPermission() {
 }
 
 document.getElementById('dir-input').onchange = (e) => {
-    const files = Array.from(e.target.files).filter(f => /\.(ifc|ifclite)$/i.test(f.name));
+    const files = Array.from(e.target.files).filter(f => M3.KNOWN_EXT.test(f.name));
     scannedFiles = files.map(f => ({ name: f.webkitRelativePath || f.name, size: f.size, source: 'file', file: f }));
     showFileList('Quét trong thư mục đã chọn');
     e.target.value = '';
@@ -2465,7 +3297,7 @@ document.getElementById('dir-input').onchange = (e) => {
 
 async function collectIfcFromDir(dirHandle, path) {
     for await (const entry of dirHandle.values()) {
-        if (entry.kind === 'file' && /\.(ifc|ifclite)$/i.test(entry.name)) {
+        if (entry.kind === 'file' && M3.KNOWN_EXT.test(entry.name)) {
             try {
                 const f = await entry.getFile();
                 scannedFiles.push({ name: (path ? path + '/' : '') + entry.name, size: f.size, source: 'handle', handle: entry });
@@ -2478,9 +3310,9 @@ async function collectIfcFromDir(dirHandle, path) {
 
 document.getElementById('multi-input').onchange = (e) => {
     const all = Array.from(e.target.files);
-    const files = all.filter(f => /\.(ifc|ifclite)$/i.test(f.name));
+    const files = all.filter(f => M3.KNOWN_EXT.test(f.name));
     if (!files.length) {
-        if (all.length) alert('File đã chọn không phải .ifc / .ifclite');
+        if (all.length) alert('File đã chọn không phải mô hình 3D (.ifc, .ifclite, .ifczip, .glb, .gltf, .stl, .obj, .step, .stp, .fbx)');
         e.target.value = '';
         return;
     }
@@ -2673,8 +3505,7 @@ let nameIndex = null;        // [{id, nm, tg}] — chỉ các id có hình học
 let dimmedByFrag = null;     // Map(frag → [ids đã làm mờ]) để khôi phục đúng
 
 function buildNameIndexSync() {
-    const gset = new Set();
-    for (const f of currentModel.items) for (const id of f.ids) gset.add(id);
+    const gset = allGeoIds();
     nameIndex = [];
     if (propPack) { // đường chính: danh sách tên đã gom sẵn lúc nén thuộc tính
         for (const row of propPack.names) if (gset.has(row.id)) nameIndex.push(row);
@@ -2788,15 +3619,12 @@ async function runSearch() {
     }
     // Kiểu Tekla: mô hình GIỮ NGUYÊN MÀU, cấu kiện khớp nổi bật bằng viền vàng
     // phát sáng xuyên thấu (không làm tối phần còn lại nữa).
+    if (isLean()) await leanEnsure([...found].slice(0, SEARCH_HL_MAX)); // v3.11: dựng khối cho phần sẽ viền vàng
     buildSearchHL(found);
     // Bay camera tới nhóm cấu kiện tìm thấy
     try {
-        const map = currentModel.getFragmentMap([...found]);
-        boxer.reset();
-        boxer.addFragmentIdMap(map);
-        const sp = boxer.get().getBoundingSphere(new THREE.Sphere());
-        boxer.reset();
-        if (isFinite(sp.radius) && sp.radius > 0) {
+        const sp = idsSphere(found);
+        if (sp && isFinite(sp.radius) && sp.radius > 0) {
             sp.radius = Math.max(sp.radius * 1.2, 0.3);
             world.camera.controls.fitToSphere(sp, true);
         }
@@ -2836,6 +3664,825 @@ $('welcome-status').textContent = t('ready') + (IS_PC
     : '');
 
 
+// ═══ v3.02 ĐỢT 2: DỮ LIỆU CẤU KIỆN — cây cụm · thống kê · tô màu · danh sách phép đo ═══════════
+// Số liệu lấy từ thuộc tính IFC của mô hình đang mở, chạy tại máy, không gửi đi đâu.
+// Khối lượng ghi rõ NGUỒN (theo IFC / ước tính V×7850) và KHÔNG cộng lẫn hai nguồn.
+// Cần kho thuộc tính: mở file lớn mà đã tích "Bỏ kho thuộc tính" thì bảng này báo cần mở lại.
+const T2 = (vi, en) => (LANG === 'vi' ? vi : en);
+const yieldUi = () => new Promise((r) => setTimeout(r, 0));
+const Q_TYPES = { ASSEMBLY: 4123344466, RELAGG: 160246688, RELDEF: 4186316022, QSET: 1883228015 };
+const STEEL_DENSITY = 7850; // kg/m³
+const dataState = { tab: 'tree', elems: null, asm: null, qty: null, busy: false, cancel: false, filter: '', limit: 80, statKey: 'tp', open: new Set(), applied: null, legend: [], colorKey: null };
+const measureLog = []; // {no, mm, kind}
+const MEASURE_KIND = { ang: ['Góc 3 điểm', 'Angle (3 points)'], pp: ['2 điểm', 'Point–point'], pl: ['Điểm–cạnh', 'Point–edge'], pf: ['Điểm–mặt', 'Point–face'], bc: ['Tâm bu lông', 'Bolt centres'] };
+
+function dataReset() {
+    dataClearColor();
+    dataState.elems = null; dataState.asm = null; dataState.qty = null; dataState.open.clear();
+    dataState.filter = ''; dataState.limit = 80; dataState.busy = false;
+    measureLog.length = 0;
+    if ($('data-panel')) $('data-panel').classList.remove('show');
+}
+const dataHasProps = () => !!(currentModel && (propPack || (currentModel.getLocalProperties && currentModel.getLocalProperties())));
+function dataStatus(msg, err) { const e = $('data-status'); e.textContent = msg || ''; e.classList.toggle('err', !!err); e.style.display = msg ? 'flex' : 'none'; }
+// Chia việc theo thời gian: mỗi ~60 ms nhường giao diện một lần (cập nhật tiến trình, cho phép bấm Dừng)
+let dataSliceT = 0;
+async function dataTick(i, n, what) {
+    const now = performance.now();
+    if (now - dataSliceT < 60) return;
+    dataSliceT = now; dataProgress(i, n, what);
+    await yieldUi();
+    if (dataState.cancel) throw new Error('cancel');
+}
+function dataProgress(i, n, what) { dataStatus('⏳ ' + what + ' ' + i.toLocaleString(LANG) + ' / ' + n.toLocaleString(LANG)); }
+
+// Kho thuộc tính lưu NÉN theo từng đoạn ~8 MB (xếp theo loại thực thể). Đọc theo mã sẽ nhảy đoạn liên tục → phải giải nén lại đoạn mỗi lần (rất chậm).
+// Sắp mã theo vị trí lưu (đoạn, offset) thì mỗi đoạn chỉ giải nén một lần.
+const dataByLoc = (ids) => {
+    if (!propPack) return ids.sort((a, b) => a - b);
+    const loc = (id) => { const o = propPack.index.get(id); return o ? o[0] * 4e9 + o[1] : 8e15 + id; };
+    return ids.map((id) => [loc(id), id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+};
+async function dataCollectElements() {
+    if (dataState.elems) return dataState.elems;
+    const gset = allGeoIds();
+    const ids = dataByLoc([...gset]);
+    const out = new Map();
+    for (let i = 0; i < ids.length; i++) {
+        const a = await currentModel.getProperties(ids[i]).catch(() => null);
+        if (a) out.set(ids[i], { id: ids[i], tc: a.type, type: String(OBC.IfcCategoryMap[a.type] || a.type).replace(/^IFC/i, ''),
+            name: a.Name?.value ?? '', tag: a.Tag?.value ?? '', obj: a.ObjectType?.value ?? '' });
+        await dataTick(i + 1, ids.length, T2('Đọc thuộc tính', 'Reading properties'));
+    }
+    dataState.elems = out;
+    return out;
+}
+async function dataCollectAsm() {
+    if (dataState.asm) return dataState.asm;
+    const rels = (await currentModel.getAllPropertiesOfType(Q_TYPES.RELAGG)) || {};
+    const kids = new Map(), parent = new Map();
+    for (const k in rels) {
+        const r = rels[k], p = r?.RelatingObject?.value;
+        if (p == null) continue;
+        let arr = kids.get(p); if (!arr) kids.set(p, arr = []);
+        for (const o of (r.RelatedObjects || [])) if (o && o.value != null) { arr.push(o.value); parent.set(o.value, p); }
+    }
+    const asm = new Map(), keys = dataByLoc([...kids.keys()]);
+    for (let i = 0; i < keys.length; i++) {
+        const a = await currentModel.getProperties(keys[i]).catch(() => null);
+        if (a && a.type === Q_TYPES.ASSEMBLY) asm.set(keys[i], { id: keys[i], name: a.Name?.value ?? '', tag: a.Tag?.value ?? '', kids: kids.get(keys[i]) });
+        await dataTick(i + 1, keys.length, T2('Đọc cụm', 'Reading assemblies'));
+    }
+    dataState.asm = { asm, parent };
+    return dataState.asm;
+}
+function dataParts(asmId) { // các chi tiết có hình học của một cụm (đi xuống cả cụm con)
+    const { asm } = dataState.asm, els = dataState.elems, out = [], stack = [asmId], seen = new Set();
+    while (stack.length) {
+        const a = asm.get(stack.pop()); if (!a || seen.has(a.id)) continue; seen.add(a.id);
+        for (const k of a.kids) { if (asm.has(k)) stack.push(k); else if (els.has(k)) out.push(k); }
+    }
+    return out;
+}
+async function dataCollectQty() {
+    if (dataState.qty) return dataState.qty;
+    const els = await dataCollectElements();
+    const rels = (await currentModel.getAllPropertiesOfType(Q_TYPES.RELDEF)) || {};
+    const psets = new Map();                       // pha 1: phần tử → các định nghĩa thuộc tính (chỉ từ quan hệ, chưa đọc gì thêm)
+    for (const k in rels) {
+        const r = rels[k], d = r?.RelatingPropertyDefinition?.value;
+        if (d == null) continue;
+        for (const o of (r.RelatedObjects || [])) { const id = o?.value; if (id == null || !els.has(id)) continue; let a = psets.get(id); if (!a) psets.set(id, a = []); a.push(d); }
+    }
+    const defIds = new Set(); for (const a of psets.values()) for (const d of a) defIds.add(d);
+    const qsets = new Map(), qIds = new Set();     // pha 2: đọc các bộ khối lượng (IfcElementQuantity), theo thứ tự lưu
+    const dl = dataByLoc([...defIds]);
+    for (let i = 0; i < dl.length; i++) {
+        const q = await currentModel.getProperties(dl[i]).catch(() => null);
+        if (q && q.type === Q_TYPES.QSET) { const list = (q.Quantities || []).map((h) => h.value); qsets.set(dl[i], { name: String(q.Name?.value ?? ''), list }); for (const x of list) qIds.add(x); }
+        await dataTick(i + 1, dl.length, T2('Đọc bộ khối lượng', 'Reading quantity sets'));
+    }
+    const qv = new Map();                          // pha 3: đọc từng đại lượng, chỉ giữ Weight / NetWeight / Volume / NetVolume
+    const ql = dataByLoc([...qIds]);
+    for (let i = 0; i < ql.length; i++) {
+        const x = await currentModel.getProperties(ql[i]).catch(() => null);
+        if (x) {
+            const n = String(x.Name?.value ?? '').toLowerCase(), wv = x.WeightValue?.value, vv = x.VolumeValue?.value;
+            if (wv != null && (n === 'weight' || n === 'netweight')) qv.set(ql[i], { n, w: wv });
+            else if (vv != null && (n === 'netvolume' || n === 'volume')) qv.set(ql[i], { n, v: vv });
+        }
+        await dataTick(i + 1, ql.length, T2('Đọc đại lượng', 'Reading quantities'));
+    }
+    const qty = new Map();                         // ghép lại: ưu tiên "Weight" (Tekla), nếu không có dùng "NetWeight"; thể tích "NetVolume" rồi "Volume"
+    for (const [id, defs] of psets) {
+        let w = null, wBase = null, v = null, vAlt = null, src = '';
+        for (const d of defs) {
+            const qs = qsets.get(d); if (!qs) continue;
+            for (const x of qs.list) {
+                const e = qv.get(x); if (!e) continue;
+                if (e.w != null) { if (e.n === 'weight') { if (w == null) { w = e.w; src = qs.name; } } else if (wBase == null) wBase = e.w; }
+                if (e.v != null) { if (e.n === 'netvolume') { if (v == null) v = e.v; } else if (vAlt == null) vAlt = e.v; }
+            }
+        }
+        if (w == null && wBase != null) { w = wBase; src = 'NetWeight'; }
+        if (v == null) v = vAlt;
+        if (w != null || v != null) qty.set(id, { w, v, src });
+    }
+    dataState.qty = qty;
+    return qty;
+}
+
+// ── chọn / bay camera tới một nhóm cấu kiện ──
+function dataFly(idList) {
+    const ids = new Set(idList); if (!ids.size) return;
+    if (isLean()) leanEnsure([...ids].slice(0, SEARCH_HL_MAX)).then(() => buildSearchHL(ids)); else
+    buildSearchHL(ids);
+    try {
+        const sp = idsSphere(ids);
+        if (sp && isFinite(sp.radius) && sp.radius > 0) { sp.radius = Math.max(sp.radius * 1.2, 0.3); world.camera.controls.fitToSphere(sp, true); }
+    } catch (e) {}
+    $('data-panel').classList.remove('show');
+}
+
+// ── xuất bảng CSV (dấu ; và dòng sep=; để Excel tiếng Việt mở đúng cột; qua EasyPDF khi chạy nhúng) ──
+function dataExportCsv(name, rows) {
+    const esc = (v) => { v = v == null ? '' : String(v); return /[";\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const text = '\ufeffsep=;\r\n' + rows.map((r) => r.map(esc).join(';')).join('\r\n');
+    if (EMBED) { try { window.parent.postMessage({ type: 'easypdf-ifc-save', name, mime: 'text/csv', text }, location.origin); } catch (e) {} }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+    toast('📄 ' + name, 2500);
+}
+const dataModelName = () => ($('file-name').textContent || 'model').replace(M3.KNOWN_EXT, '');
+const dataStamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); };
+const fmtKg = (x) => (x == null ? '—' : UNIT.mass === 't' ? massConv(x).toLocaleString(LANG, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : Math.round(massConv(x)).toLocaleString(LANG));
+
+// ── tô màu ──
+const DATA_PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#14b8a6', '#6366f1', '#eab308'];
+function dataClearColor() {
+    if (fastState && fastState.display) { try { fastState.display.setColors(null); } catch (e) {} } // v3.11: màu nằm trên lớp hiển thị gộp
+    else if (dataState.applied) for (const [frag, set] of dataState.applied) { try { frag.resetColor(set); } catch (e) {} }
+    dataState.applied = null; dataState.legend = []; dataState.colorKey = null;
+}
+async function dataApplyColor(key) {
+    statusClearColor(); // v3.11: hai kiểu tô màu không chồng nhau
+    dataClearColor();
+    const els = await dataCollectElements(), groups = new Map();
+    for (const e of els.values()) { const k = key === 'p' ? (e.obj || '—') : e.type; let a = groups.get(k); if (!a) groups.set(k, a = []); a.push(e.id); }
+    const sorted = [...groups].sort((a, b) => b[1].length - a[1].length), applied = new Map(), legend = [];
+    const onDisplay = !!(fastState && fastState.display), colMap = new Map(); // v3.11: chế độ đọc nhanh tô trên lớp hiển thị gộp
+    sorted.forEach(([k, ids], i) => {
+        if (i >= DATA_PALETTE.length) return; // các nhóm nhỏ còn lại giữ màu gốc
+        if (onDisplay) { const c = new THREE.Color(DATA_PALETTE[i]), rgb = [c.r, c.g, c.b]; for (const id of ids) colMap.set(id, rgb); legend.push({ key: k, color: DATA_PALETTE[i], n: ids.length, ids }); return; }
+        const c = new THREE.Color(DATA_PALETTE[i]), map = currentModel.getFragmentMap(ids);
+        for (const frag of currentModel.items) {
+            const set = map[frag.id]; if (!set || !set.size) continue;
+            try { frag.setColor(c, set); } catch (e) { continue; }
+            let a = applied.get(frag); if (!a) applied.set(frag, a = new Set()); for (const id of set) a.add(id);
+        }
+        legend.push({ key: k, color: DATA_PALETTE[i], n: ids.length, ids });
+    });
+    if (onDisplay) fastState.display.setColors(colMap);
+    const rest = sorted.length - legend.length;
+    dataState.applied = applied; dataState.legend = legend; dataState.colorKey = key; dataState.rest = rest;
+}
+
+// ── giao diện ──
+function dEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function dBtn(text, fn, cls) { const b = dEl('button', 'd-btn' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.onclick = fn; return b; }
+async function dataRun(fn) { // chạy việc nặng có tiến trình + nút Dừng
+    if (dataState.busy) return;
+    dataState.busy = true; dataState.cancel = false;
+    const t0 = performance.now();
+    const stop = dBtn(T2('Dừng', 'Stop'), () => { dataState.cancel = true; }, 'stop');
+    $('data-status').appendChild(stop);
+    try {
+        await fn(); dataStatus('');
+        const ms = Math.round(performance.now() - t0);
+        $('data-panel').dataset.runs = String((+$('data-panel').dataset.runs || 0) + 1); $('data-panel').dataset.lastMs = String(ms);
+        toast('✓ ' + T2('Xong sau ', 'Done in ') + (ms / 1000).toFixed(1) + ' s', 2500);
+    }
+    catch (e) { dataStatus(e && e.message === 'cancel' ? T2('Đã dừng.', 'Stopped.') : '⚠️ ' + (e && e.message || e), true); }
+    finally { dataState.busy = false; }
+    dataRender();
+}
+function dataRender() {
+    const body = $('data-body'); body.textContent = '';
+    for (const b of document.querySelectorAll('#data-tabs button')) b.classList.toggle('on', b.dataset.tab === dataState.tab);
+    if (!currentModel) { body.appendChild(dEl('div', 'flp-empty', T2('Chưa mở mô hình.', 'No model open.'))); return; }
+    if (dataState.tab === 'measure') return dataRenderMeasure(body);
+    if (dataState.tab === 'filter') return dataRenderFilter(body);   // v3.11
+    if (dataState.tab === 'views') return dataRenderViews(body);     // v3.11
+    if (dataState.tab === 'status') return dataRenderStatus(body);   // v3.11
+    if (!dataHasProps()) { body.appendChild(dEl('div', 'flp-empty', T2('Mô hình này đã mở KHÔNG có kho thuộc tính (chế độ tiết kiệm RAM). Hãy mở lại và bỏ tích "Bỏ kho thuộc tính" để xem cây cụm, thống kê và tô màu.', 'This model was opened WITHOUT the property store (RAM-saver). Reopen it and untick "Drop property store" to use the tree, statistics and colouring.'))); return; }
+    if (dataState.tab === 'tree') return dataRenderTree(body);
+    if (dataState.tab === 'stats') return dataRenderStats(body);
+    if (dataState.tab === 'color') return dataRenderColor(body);
+}
+function dataNeed(body, what, fn) { // chưa có dữ liệu → nút bắt đầu
+    const box = dEl('div', 'flp-empty'); box.appendChild(dEl('div', null, what));
+    box.appendChild(dBtn(T2('Bắt đầu', 'Start'), () => dataRun(fn), 'primary')); body.appendChild(box);
+}
+async function dataRenderTree(body) {
+    if (!dataState.elems || !dataState.asm) return dataNeed(body, T2('Đọc cây cụm: mô hình lớn có thể mất vài phút.', 'Reading the assembly tree — large models can take a few minutes.'), async () => { await dataCollectElements(); await dataCollectAsm(); });
+    const { asm, parent } = dataState.asm, els = dataState.elems;
+    const inp = dEl('input', 'd-input'); inp.type = 'text'; inp.placeholder = T2('Lọc theo mã / tên cụm…', 'Filter by assembly mark / name…'); inp.value = dataState.filter;
+    inp.oninput = () => { dataState.filter = inp.value; dataState.limit = 80; dataRenderTreeList(list); };
+    body.appendChild(inp);
+    const list = dEl('div', 'd-list'); body.appendChild(list); dataRenderTreeList(list);
+}
+function dataRenderTreeList(list) {
+    list.textContent = '';
+    const { asm, parent } = dataState.asm, els = dataState.elems, q = dataState.filter.trim().toLowerCase();
+    const rows = [];
+    for (const a of asm.values()) { const lab = (a.tag || a.name || ('#' + a.id)); if (!q || lab.toLowerCase().includes(q) || String(a.name).toLowerCase().includes(q)) rows.push(a); }
+    const loose = []; for (const e of els.values()) if (!parent.has(e.id) && e.tc !== Q_TYPES.ASSEMBLY) loose.push(e.id);
+    list.appendChild(dEl('div', 'd-sum', T2(rows.length.toLocaleString(LANG) + ' cụm · ' + loose.length.toLocaleString(LANG) + ' chi tiết rời', rows.length.toLocaleString(LANG) + ' assemblies · ' + loose.length.toLocaleString(LANG) + ' loose parts')));
+    for (const a of rows.slice(0, dataState.limit)) {
+        const parts = dataParts(a.id), row = dEl('div', 'd-row'), open = dataState.open.has(a.id);
+        const head = dEl('div', 'd-rowhead');
+        const tg = dBtn(open ? '▾' : '▸', () => { if (open) dataState.open.delete(a.id); else dataState.open.add(a.id); dataRenderTreeList(list); }, 'tg');
+        head.appendChild(tg);
+        const lab = dEl('div', 'd-lab'); lab.appendChild(dEl('b', null, a.tag || a.name || ('#' + a.id))); lab.appendChild(dEl('span', null, (a.tag && a.name ? a.name + ' · ' : '') + parts.length + T2(' chi tiết', ' parts')));
+        lab.onclick = () => dataFly(parts.length ? parts : [a.id]); head.appendChild(lab); row.appendChild(head);
+        if (open) for (const id of parts.slice(0, 60)) { const e = els.get(id), r = dEl('div', 'd-part'); r.textContent = (e.tag || '#' + id) + ' · ' + e.name + (e.obj ? ' · ' + e.obj : ''); r.onclick = () => dataFly([id]); row.appendChild(r); }
+        list.appendChild(row);
+    }
+    if (rows.length > dataState.limit) list.appendChild(dBtn(T2('Hiện thêm', 'Show more') + ' (' + (rows.length - dataState.limit).toLocaleString(LANG) + ')', () => { dataState.limit += 120; dataRenderTreeList(list); }));
+    if (loose.length) { const r = dEl('div', 'd-row'), h = dEl('div', 'd-rowhead'), l = dEl('div', 'd-lab'); l.appendChild(dEl('b', null, T2('Chi tiết rời (không thuộc cụm)', 'Loose parts (no assembly)'))); l.appendChild(dEl('span', null, loose.length.toLocaleString(LANG))); l.onclick = () => dataFly(loose); h.appendChild(l); r.appendChild(h); list.appendChild(r); }
+}
+function dataGroups() {
+    const els = dataState.elems, qty = dataState.qty, key = dataState.statKey, g = new Map();
+    for (const e of els.values()) {
+        if (e.tc === Q_TYPES.ASSEMBLY) continue;
+        const k = key === 't' ? e.type : key === 'p' ? (e.obj || '—') : e.type + '\u0000' + (e.obj || '—');
+        let r = g.get(k); if (!r) g.set(k, r = { type: key === 'p' ? '' : e.type, prof: key === 't' ? '' : (e.obj || '—'), n: 0, ids: [], wN: 0, w: 0, eN: 0, est: 0 });
+        r.n++; r.ids.push(e.id);
+        const q = qty && qty.get(e.id);
+        if (q) { if (q.w != null) { r.wN++; r.w += q.w; } if (q.v != null) { r.eN++; r.est += q.v * STEEL_DENSITY; } }
+    }
+    return [...g.values()].sort((a, b) => b.n - a.n);
+}
+function dataRenderStats(body) {
+    if (!dataState.elems) return dataNeed(body, T2('Đọc thuộc tính toàn bộ cấu kiện: mô hình lớn có thể mất vài phút.', 'Reading all element properties — large models can take a few minutes.'), () => dataCollectElements());
+    const bar = dEl('div', 'd-seg');
+    for (const [k, vi, en] of [['tp', 'Loại + Profile', 'Type + Profile'], ['t', 'Loại', 'Type'], ['p', 'Profile', 'Profile']]) bar.appendChild(dBtn(T2(vi, en), () => { dataState.statKey = k; dataRender(); }, dataState.statKey === k ? 'on' : ''));
+    body.appendChild(bar);
+    const rows = dataGroups(), tot = rows.reduce((a, r) => ({ n: a.n + r.n, wN: a.wN + r.wN, w: a.w + r.w, eN: a.eN + r.eN, est: a.est + r.est }), { n: 0, wN: 0, w: 0, eN: 0, est: 0 });
+    const hasQ = !!dataState.qty, tbl = dEl('table', 'd-tbl'), hr = dEl('tr');
+    for (const h of [T2('Loại', 'Type'), 'Profile', T2('SL', 'Qty'), T2('KL theo IFC (', 'Weight per IFC (') + massName() + ')', T2('KL ước tính V×7850 (', 'Estimate V×7850 (') + massName() + ')']) hr.appendChild(dEl('th', null, h));
+    tbl.appendChild(hr);
+    const cell = (r, which) => hasQ ? (which === 'w' ? fmtKg(r.wN ? r.w : null) + (r.wN && r.wN < r.n ? ' (' + r.wN + '/' + r.n + ')' : '') : fmtKg(r.eN ? r.est : null) + (r.eN && r.eN < r.n ? ' (' + r.eN + '/' + r.n + ')' : '')) : '—';
+    for (const r of rows.slice(0, 300)) { const tr = dEl('tr', 'clk'); tr.appendChild(dEl('td', null, r.type)); tr.appendChild(dEl('td', null, r.prof)); tr.appendChild(dEl('td', 'num', r.n.toLocaleString(LANG))); tr.appendChild(dEl('td', 'num', cell(r, 'w'))); tr.appendChild(dEl('td', 'num', cell(r, 'e'))); tr.onclick = () => dataFly(r.ids); tbl.appendChild(tr); }
+    const tr = dEl('tr', 'tot'); tr.appendChild(dEl('td', null, T2('Tổng', 'Total'))); tr.appendChild(dEl('td', null, '')); tr.appendChild(dEl('td', 'num', tot.n.toLocaleString(LANG)));
+    tr.appendChild(dEl('td', 'num', hasQ ? fmtKg(tot.wN ? tot.w : null) + ' (' + tot.wN + '/' + tot.n + ')' : '—')); tr.appendChild(dEl('td', 'num', hasQ ? fmtKg(tot.eN ? tot.est : null) + ' (' + tot.eN + '/' + tot.n + ')' : '—')); tbl.appendChild(tr);
+    const wrap = dEl('div', 'd-wrap'); wrap.appendChild(tbl); body.appendChild(wrap);
+    if (rows.length > 300) body.appendChild(dEl('div', 'd-note', T2('Hiển thị 300 dòng đầu; file CSV có đủ.', 'Showing the first 300 rows; the CSV has them all.')));
+    body.appendChild(dEl('div', 'd-note', T2('Hai cột khối lượng là HAI NGUỒN KHÁC NHAU, không cộng lẫn. "(a/b)" = số cấu kiện có số liệu / tổng. Đơn vị theo tệp IFC (kg, m³). Số liệu từ mô hình, không thay cho cân thực tế.', 'The two weight columns are TWO DIFFERENT SOURCES — never add them. "(a/b)" = elements with data / total. Units as in the IFC file (kg, m³). Model data, not a substitute for actual weighing.')));
+    const act = dEl('div', 'd-act');
+    if (!hasQ) act.appendChild(dBtn(T2('Tính khối lượng', 'Compute weights'), () => dataRun(() => dataCollectQty()), 'primary'));
+    act.appendChild(dBtn(T2('Xuất CSV', 'Export CSV'), () => {
+        const out = [[T2('Thống kê cấu kiện', 'Element statistics'), dataModelName()], [T2('Ngày', 'Date'), new Date().toLocaleString(LANG)], [T2('Ghi chú', 'Note'), T2('KL theo IFC và KL ước tính V×7850 là hai nguồn khác nhau, không cộng lẫn; (a/b) = số cấu kiện có số liệu / tổng', 'Per-IFC weight and V×7850 estimate are different sources — do not add; (a/b) = elements with data / total')], [],
+            [T2('Loại', 'Type'), 'Profile', T2('Số lượng', 'Qty'), T2('KL theo IFC (', 'Weight per IFC (') + massName() + ')', T2('Số cấu kiện có KL IFC', 'Elements with IFC weight'), T2('KL ước tính V×7850 (', 'Estimate V×7850 (') + massName() + ')', T2('Số cấu kiện có thể tích', 'Elements with volume')]];
+        for (const r of rows) out.push([r.type, r.prof, r.n, hasQ && r.wN ? Math.round(r.w * 100) / 100 : '', hasQ ? r.wN : '', hasQ && r.eN ? Math.round(r.est * 100) / 100 : '', hasQ ? r.eN : '']);
+        dataExportCsv('ThongKe_' + dataModelName() + '_' + dataStamp() + '.csv', out);
+    }));
+    body.appendChild(act);
+}
+function dataRenderColor(body) {
+    if (!dataState.elems) return dataNeed(body, T2('Đọc thuộc tính toàn bộ cấu kiện để tô màu theo nhóm.', 'Read all element properties to colour by group.'), () => dataCollectElements());
+    const bar = dEl('div', 'd-seg');
+    for (const [k, vi, en] of [['t', 'Theo loại', 'By type'], ['p', 'Theo profile', 'By profile']]) bar.appendChild(dBtn(T2(vi, en), async () => { await dataApplyColor(k); dataRender(); }, dataState.colorKey === k ? 'on' : ''));
+    body.appendChild(bar);
+    if (!dataState.colorKey) { body.appendChild(dEl('div', 'flp-empty', T2('Chọn kiểu tô màu. Chạm một dòng chú thích để làm nổi nhóm đó.', 'Pick a colouring. Tap a legend row to highlight that group.'))); return; }
+    for (const L of dataState.legend) { const r = dEl('div', 'd-leg'), sw = dEl('i'); sw.style.background = L.color; r.appendChild(sw); r.appendChild(dEl('span', null, L.key)); r.appendChild(dEl('b', null, L.n.toLocaleString(LANG))); r.onclick = () => dataFly(L.ids); body.appendChild(r); }
+    if (dataState.rest > 0) body.appendChild(dEl('div', 'd-note', T2('+ ' + dataState.rest + ' nhóm nhỏ hơn giữ màu gốc.', '+ ' + dataState.rest + ' smaller groups keep their original colour.')));
+    body.appendChild(dBtn(T2('Bỏ tô màu', 'Clear colours'), () => { dataClearColor(); dataRender(); }));
+}
+function dataRenderMeasure(body) {
+    body.appendChild(dEl('div', 'd-note warn', T2('Đo trên mô hình hiển thị (lưới tam giác) — cạnh tròn, lỗ bu lông có sai số. KHÔNG thay cho đo thực tế / nghiệm thu.', 'Measured on the displayed mesh model — rounded edges and bolt holes carry error. NOT a substitute for physical measurement or acceptance inspection.')));
+    if (!measureLog.length) { body.appendChild(dEl('div', 'flp-empty', T2('Chưa có phép đo. Dùng nút thước đo trên cột công cụ.', 'No measurements yet. Use the ruler button in the tool column.'))); return; }
+    const tbl = dEl('table', 'd-tbl'), hr = dEl('tr');
+    for (const h of ['#', T2('Giá trị', 'Value'), T2('Kiểu đo', 'Kind')]) hr.appendChild(dEl('th', null, h)); tbl.appendChild(hr);
+    for (const m of measureLog) { const tr = dEl('tr'); tr.appendChild(dEl('td', 'num', m.no)); tr.appendChild(dEl('td', 'num', m.kind === 'ang' ? m.deg.toFixed(1) + '°' : UNIT.len !== 'auto' ? fLen(m.mm / 1000) : m.mm >= 10000 ? (m.mm / 1000).toFixed(3) + ' m' : Math.round(m.mm).toLocaleString(LANG) + ' mm')); tr.appendChild(dEl('td', null, (MEASURE_KIND[m.kind] || [m.kind, m.kind])[LANG === 'vi' ? 0 : 1])); tbl.appendChild(tr); }
+    const wrap = dEl('div', 'd-wrap'); wrap.appendChild(tbl); body.appendChild(wrap);
+    const act = dEl('div', 'd-act');
+    act.appendChild(dBtn(T2('Xuất CSV', 'Export CSV'), () => {
+        const out = [[T2('Danh sách phép đo', 'Measurement list'), dataModelName()], [T2('Ngày', 'Date'), new Date().toLocaleString(LANG)], [T2('Ghi chú', 'Note'), T2('Đo trên mô hình hiển thị, không thay cho đo thực tế / nghiệm thu', 'Measured on the displayed model; not a substitute for physical measurement / acceptance')], [], ['#', T2('Giá trị (', 'Value (') + lenUnitName() + ')', T2('Kiểu đo', 'Kind')]];
+        const xv = (mm) => { const m = mm / 1000; switch (UNIT.len) { case 'cm': return Math.round(m * 1000) / 10; case 'm': return Math.round(m * 1e4) / 1e4; case 'in': return Math.round(m / 0.0254 * 100) / 100; case 'ft': return Math.round(m / 0.3048 * 1000) / 1000; case 'ftin': return fmtFtIn(m); default: return Math.round(mm * 10) / 10; } };
+        for (const m of measureLog) out.push([m.no, m.kind === 'ang' ? (Math.round(m.deg * 10) / 10) + ' deg' : xv(m.mm),(MEASURE_KIND[m.kind] || [m.kind, m.kind])[LANG === 'vi' ? 0 : 1]]);
+        dataExportCsv('PhepDo_' + dataModelName() + '_' + dataStamp() + '.csv', out);
+    }, 'primary'));
+    act.appendChild(dBtn(T2('Xóa danh sách', 'Clear list'), () => { measureLog.length = 0; dataRender(); }));
+    body.appendChild(act);
+}
+function dataOpen(tab) {
+    if (!currentModel) return;
+    if (tab) dataState.tab = tab;
+    $('data-title').textContent = T2('Dữ liệu cấu kiện', 'Element data');
+    for (const b of document.querySelectorAll('#data-tabs button')) b.textContent = T2(b.dataset.vi, b.dataset.en);
+    $('data-panel').classList.add('show'); dataStatus(''); dataRender();
+}
+$('btn-data').onclick = () => { if ($('data-panel').classList.contains('show')) $('data-panel').classList.remove('show'); else dataOpen(); };
+$('data-close').onclick = () => $('data-panel').classList.remove('show');
+for (const b of document.querySelectorAll('#data-tabs button')) b.onclick = () => { dataState.tab = b.dataset.tab; dataRender(); };
+
+
+// ═══ v3.11: TÍNH NĂNG CHO KỸ SƯ ══════════════════════════════════════════════
+// (1) tổng khối lượng lựa chọn · (2) lọc theo tầng / loại · (3) góc nhìn đã lưu · (4) trạng thái lắp dựng
+// (5) hộp cắt quanh lựa chọn · (6) chụp ảnh có ghi chú · (7) đo góc (trong khối đo khoảng cách)
+
+// ── (1) TỔNG KHỐI LƯỢNG CỦA LỰA CHỌN ─────────────────────────────────────────
+const numOf = (v) => { const x = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : null; };
+async function weightOfIds(ids) {
+    let kg = 0, withW = 0;
+    if (!fastState) await ensureIndexed('indexing');
+    for (const id of ids) {
+        const defs = await psetsOfId(id);
+        let w = null, wBase = null;
+        for (const d of defs) {
+            const q = await currentModel.getProperties(d).catch(() => null);
+            if (!q) continue;
+            const list = q.type === Q_TYPES.QSET ? (q.Quantities || []) : (q.HasProperties || []);
+            for (const h of list) {
+                const x = h && h.value != null ? await currentModel.getProperties(h.value).catch(() => null) : null;
+                if (!x) continue;
+                const n = String(x.Name?.value ?? '').toLowerCase().replace(/[\s_]/g, '');
+                if (n !== 'weight' && n !== 'netweight') continue;
+                const v = numOf(x.WeightValue?.value ?? x.NominalValue?.value);
+                if (v == null) continue;
+                if (n === 'weight') { if (w == null) w = v; } else if (wBase == null) wBase = v;
+            }
+        }
+        if (w == null) w = wBase;
+        if (w != null) { kg += w; withW++; }
+    }
+    return { kg, n: ids.length, withW };
+}
+$('chip-sum').onclick = async () => {
+    if (!currentModel || selectedID == null) return;
+    let ids = [...selIdSet()]; if (!ids.length) ids = [selectedID];
+    const MAXN = 3000, cut = ids.length > MAXN; if (cut) ids = ids.slice(0, MAXN);
+    toast(T2('⏳ Đang cộng khối lượng ' + ids.length.toLocaleString(LANG) + ' chi tiết…', '⏳ Summing weight of ' + ids.length.toLocaleString(LANG) + ' parts…'), 2500);
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+        const r = await weightOfIds(ids);
+        let msg = 'Σ ' + r.n.toLocaleString(LANG) + T2(' chi tiết · ', ' parts · ') + (r.withW ? fmtKg(r.kg) + ' ' + massName() : T2('không có dữ liệu khối lượng trong file', 'no weight data in the file'));
+        if (r.withW && r.withW < r.n) msg += T2(' (' + (r.n - r.withW) + ' chi tiết không ghi khối lượng)', ' (' + (r.n - r.withW) + ' parts carry no weight)');
+        if (cut) msg += T2(' — chỉ tính ' + MAXN + ' chi tiết đầu', ' — first ' + MAXN + ' parts only');
+        toast(msg, 8000);
+    } catch (e) { console.warn('sum:', e); toast('⚠️ ' + (e.message || e), 4000); }
+};
+
+// ── (2) LỌC THEO TẦNG / LOẠI CẤU KIỆN ────────────────────────────────────────
+const filterState = { groups: null, offF: new Set(), offC: new Set(), offP: new Set(), hidden: new Set() };
+function filterReset() { filterState.groups = null; filterState.offF.clear(); filterState.offC.clear(); filterState.offP.clear(); filterState.hidden.clear(); }
+// v3.12: GIAI ĐOẠN (Phase) nằm trong thuộc tính từng cấu kiện (Tekla: bộ "Tekla Common" → "Phase") → phải đọc, chạy theo yêu cầu.
+// Mẹo cho nhanh: nhớ vị trí thuộc tính Phase trong từng bộ theo tên bộ → mỗi cấu kiện chỉ đọc vài dòng.
+async function psetsOfId(id) {
+    try { return fastState ? fastState.lp.psetsOf(id) : (indexer.getEntityRelations(currentModel, id, 'IsDefinedBy') || []); } catch (e) { return []; }
+}
+async function phaseCollect() {
+    if (!fastState) await ensureIndexed('indexing');
+    const ids = dataByLoc([...allGeoIds()]), groups = new Map(), idxOf = new Map(), noPhase = new Set(), psCache = new Map();
+    const isPhase = (x) => /^(phase|giai ?đoạn|phase ?name|phase ?number)$/i.test(String(x && x.Name?.value || '').trim());
+    for (let i = 0; i < ids.length; i++) {
+        let val = null;
+        for (const d of await psetsOfId(ids[i])) {
+            let hit = psCache.get(d);               // bộ thuộc tính dùng chung cho nhiều cấu kiện → nhớ kết quả
+            if (hit === undefined) {
+                hit = null;
+                const ps = await currentModel.getProperties(d).catch(() => null);
+                const hp = ps && ps.HasProperties, nm = ps ? String(ps.Name?.value ?? '') : '';
+                if (hp && hp.length && !noPhase.has(nm)) {
+                    const k = idxOf.get(nm);
+                    const tryAt = async (j) => { const h = hp[j]; if (!h || h.value == null) return false; const x = await currentModel.getProperties(h.value).catch(() => null); if (!isPhase(x)) return false; hit = String(x.NominalValue?.value ?? '').trim(); idxOf.set(nm, j); return true; };
+                    if (!(k != null && await tryAt(k))) { let ok = false; for (let j = 0; j < hp.length && !ok; j++) if (j !== k) ok = await tryAt(j); if (!ok && k == null) noPhase.add(nm); }
+                }
+                if (psCache.size < 400000) psCache.set(d, hit);
+            }
+            if (hit != null && hit !== '') { val = hit; break; }
+        }
+        const key = val == null ? '' : val;
+        let a = groups.get(key); if (!a) groups.set(key, a = []); a.push(ids[i]);
+        await dataTick(i + 1, ids.length, T2('Đọc giai đoạn', 'Reading phases'));
+    }
+    const out = [...groups].map(([k, a]) => ({ key: 'p:' + k, name: k === '' ? T2('(không ghi giai đoạn)', '(no phase)') : T2('Giai đoạn ', 'Phase ') + k, raw: k, ids: a }));
+    out.sort((a, b) => (a.raw === '') - (b.raw === '') || (parseFloat(a.raw) - parseFloat(b.raw)) || String(a.raw).localeCompare(String(b.raw)));
+    return out;
+}
+async function filterCollect() {
+    if (filterState.groups) return filterState.groups;
+    const geo = allGeoIds(), floors = new Map(), cats = new Map();
+    for (const [id, v] of currentModel.data) {
+        if (!geo.has(id)) continue;
+        const f = (v && v[1] && v[1][0]) || 0, c = (v && v[1] && v[1][1]) || 0;
+        let a = floors.get(f); if (!a) floors.set(f, a = []); a.push(id);
+        let b = cats.get(c); if (!b) cats.set(c, b = []); b.push(id);
+    }
+    const fl = [];
+    for (const [f, ids] of floors) {
+        let name = T2('(không gán tầng)', '(no storey)'), elev = null;
+        if (f) { const p = await currentModel.getProperties(f).catch(() => null); if (p) { name = String(p.Name?.value ?? p.LongName?.value ?? ('#' + f)); elev = numOf(p.Elevation?.value); } }
+        fl.push({ key: f, name, elev, ids });
+    }
+    fl.sort((a, b) => (a.elev ?? 1e18) - (b.elev ?? 1e18) || String(a.name).localeCompare(String(b.name)));
+    const cl = [...cats].map(([c, ids]) => ({ key: c, name: String(OBC.IfcCategoryMap[c] || c || '?').replace(/^IFC/i, ''), ids })).sort((a, b) => b.ids.length - a.ids.length);
+    return (filterState.groups = { floors: fl, cats: cl });
+}
+function filterApply() {
+    const g = filterState.groups; if (!g) return;
+    const H = new Set();
+    for (const f of g.floors) if (filterState.offF.has(f.key)) for (const id of f.ids) H.add(id);
+    for (const c of g.cats) if (filterState.offC.has(c.key)) for (const id of c.ids) H.add(id);
+    if (g.phases) for (const ph of g.phases) if (filterState.offP.has(ph.key)) for (const id of ph.ids) H.add(id);
+    const show = [], hide = [];
+    for (const id of filterState.hidden) if (!H.has(id)) show.push(id);
+    for (const id of H) if (!filterState.hidden.has(id)) hide.push(id);
+    if (show.length) setIdsHidden(show, false);
+    if (hide.length) setIdsHidden(hide, true);
+    filterState.hidden = H;
+    clearSelection();
+}
+async function dataRenderFilter(body) {
+    dataStatus(T2('⏳ Đang gom tầng và loại…', '⏳ Collecting storeys and types…'));
+    const g = await filterCollect(); dataStatus('');
+    body.textContent = '';
+    body.appendChild(dEl('div', 'd-note', T2('Bỏ tích để ẩn. Một cấu kiện bị ẩn nếu TẦNG hoặc LOẠI của nó bị bỏ tích.', 'Untick to hide. A part is hidden when its STOREY or its TYPE is unticked.')));
+    const section = (title, list, off) => {
+        body.appendChild(dEl('div', 'd-h', title));
+        const wrap = dEl('div', 'f-list');
+        for (const it of list) {
+            const lab = dEl('label', 'f-row'), cb = document.createElement('input');
+            cb.type = 'checkbox'; cb.checked = !off.has(it.key);
+            cb.onchange = () => { if (cb.checked) off.delete(it.key); else off.add(it.key); filterApply(); };
+            lab.appendChild(cb); lab.appendChild(dEl('span', 'f-name', it.name)); lab.appendChild(dEl('span', 'f-n', it.ids.length.toLocaleString(LANG)));
+            wrap.appendChild(lab);
+        }
+        body.appendChild(wrap);
+    };
+    section(T2('Tầng', 'Storeys'), g.floors, filterState.offF);
+    section(T2('Loại cấu kiện', 'Element types'), g.cats, filterState.offC);
+    if (g.phases) {
+        if (g.phases.length === 1 && g.phases[0].raw === '') { body.appendChild(dEl('div', 'd-h', T2('Giai đoạn (Phase)', 'Phases'))); body.appendChild(dEl('div', 'd-note', T2('File này không ghi thuộc tính "Phase" cho cấu kiện.', 'This file carries no "Phase" property on its elements.'))); }
+        else section(T2('Giai đoạn (Phase)', 'Phases'), g.phases, filterState.offP);
+    } else if (dataHasProps()) {
+        body.appendChild(dEl('div', 'd-h', T2('Giai đoạn (Phase)', 'Phases')));
+        const box = dEl('div', 'd-act');
+        box.appendChild(dBtn(T2('Đọc giai đoạn từ thuộc tính', 'Read phases from properties'), () => dataRun(async () => { g.phases = await phaseCollect(); })));
+        body.appendChild(box);
+        body.appendChild(dEl('div', 'd-note', T2('Phải đọc thuộc tính của mọi cấu kiện — file lớn có thể mất vài phút, bấm Dừng bất cứ lúc nào.', 'Reads the properties of every element — large files can take minutes; press Stop any time.')));
+    }
+    const act = dEl('div', 'd-act');
+    act.appendChild(dBtn(T2('Hiện tất cả', 'Show all'), () => { filterState.offF.clear(); filterState.offC.clear(); filterState.offP.clear(); filterApply(); dataRender(); }, 'primary'));
+    body.appendChild(act);
+}
+
+// ── (3) GÓC NHÌN ĐÃ LƯU (theo từng file) ─────────────────────────────────────
+const viewsKey = () => 'ifc_views:' + ($('file-name').textContent || '');
+function viewsLoad() { try { return JSON.parse(localStorage.getItem(viewsKey()) || '[]') || []; } catch (e) { return []; } }
+function viewsStore(list) { try { localStorage.setItem(viewsKey(), JSON.stringify(list.slice(0, 30))); } catch (e) {} }
+function viewCapture(name) {
+    const p = new THREE.Vector3(), tg = new THREE.Vector3();
+    world.camera.controls.getPosition(p); world.camera.controls.getTarget(tg);
+    return { name, pos: [p.x, p.y, p.z], tgt: [tg.x, tg.y, tg.z], sec: sectionOn ? { n: [sectionNormal.x, sectionNormal.y, sectionNormal.z], v: parseInt($('section-slider').value, 10) || 0 } : null, at: Date.now() };
+}
+function viewRestore(v) {
+    try {
+        world.camera.controls.setLookAt(v.pos[0], v.pos[1], v.pos[2], v.tgt[0], v.tgt[1], v.tgt[2], true);
+        if (v.sec) { sectionNormal.set(v.sec.n[0], v.sec.n[1], v.sec.n[2]); if (!sectionOn) toggleSection(true); $('section-slider').value = v.sec.v; applySection(v.sec.v); }
+        else if (sectionOn) toggleSection(false);
+    } catch (e) { console.warn('view:', e); }
+}
+function dataRenderViews(body) {
+    const list = viewsLoad();
+    const row = dEl('div', 'd-act'), inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'v-inp'; inp.maxLength = 40; inp.placeholder = T2('Tên góc nhìn (vd. Nút cột C3)', 'View name (e.g. Column C3 joint)');
+    row.appendChild(inp);
+    row.appendChild(dBtn(T2('＋ Lưu góc nhìn hiện tại', '＋ Save current view'), () => {
+        const name = inp.value.trim() || (T2('Góc nhìn ', 'View ') + (list.length + 1));
+        list.unshift(viewCapture(name)); viewsStore(list); dataRender();
+        toast(T2('⭐ Đã lưu: ', '⭐ Saved: ') + name, 2200);
+    }, 'primary'));
+    body.appendChild(row);
+    body.appendChild(dEl('div', 'd-note', T2('Lưu vị trí camera và mặt cắt đang bật. Góc nhìn gắn với tên file này, lưu trên máy.', 'Stores the camera position and the active section. Views belong to this file name and stay on the device.')));
+    if (!list.length) { body.appendChild(dEl('div', 'flp-empty', T2('Chưa có góc nhìn nào.', 'No saved views yet.'))); return; }
+    const wrap = dEl('div', 'f-list');
+    list.forEach((v, i) => {
+        const r = dEl('div', 'f-row');
+        r.appendChild(dEl('span', 'f-name', v.name + (v.sec ? ' ✂' : '')));
+        r.appendChild(dBtn(T2('Mở', 'Go'), () => { viewRestore(v); $('data-panel').classList.remove('show'); }));
+        r.appendChild(dBtn('🗑', () => { list.splice(i, 1); viewsStore(list); dataRender(); }));
+        wrap.appendChild(r);
+    });
+    body.appendChild(wrap);
+}
+
+// ── (4) TRẠNG THÁI LẮP DỰNG (lưu trên máy, theo từng file) ───────────────────
+const STATUS = [
+    { vi: 'Chưa đánh dấu', en: 'Not marked', color: null },
+    { vi: 'Đã về công trường', en: 'Delivered', color: '#f59e0b' },
+    { vi: 'Đã lắp', en: 'Erected', color: '#3b82f6' },
+    { vi: 'Đã nghiệm thu', en: 'Accepted', color: '#22c55e' },
+];
+const statusState = { map: null, key: '', colorOn: false, applied: null };
+const statusKey = () => 'ifc_status:' + ($('file-name').textContent || '');
+function statusMap() {
+    const k = statusKey();
+    if (!statusState.map || statusState.key !== k) { statusState.key = k; try { statusState.map = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { statusState.map = {}; } }
+    return statusState.map;
+}
+function statusSave() { try { localStorage.setItem(statusState.key, JSON.stringify(statusState.map)); return true; } catch (e) { toast(T2('⚠️ Bộ nhớ lưu trạng thái đã đầy — hãy xuất CSV rồi xóa bớt.', '⚠️ Status storage is full — export CSV and clear some.'), 5000); return false; } }
+function statusClearColor() {
+    if (!statusState.colorOn) return;
+    if (fastState && fastState.display) { try { fastState.display.setColors(null); } catch (e) {} }
+    else if (statusState.applied) for (const [frag, set] of statusState.applied) { try { frag.resetColor(set); } catch (e) {} }
+    statusState.applied = null; statusState.colorOn = false;
+}
+async function statusApplyColor() {
+    dataClearColor(); statusClearColor();
+    const m = statusMap(), by = [[], [], [], []];
+    for (const k in m) { const c = m[k][0]; if (c > 0 && c < 4) by[c].push(parseInt(k, 10)); }
+    if (fastState && fastState.display) {
+        const col = new Map();
+        for (let c = 1; c < 4; c++) { const t3 = new THREE.Color(STATUS[c].color), rgb = [t3.r, t3.g, t3.b]; for (const id of by[c]) col.set(id, rgb); }
+        fastState.display.setColors(col);
+    } else {
+        const applied = new Map();
+        for (let c = 1; c < 4; c++) {
+            if (!by[c].length) continue;
+            const t3 = new THREE.Color(STATUS[c].color), map = currentModel.getFragmentMap(by[c]);
+            for (const frag of currentModel.items) { const set = map[frag.id]; if (!set || !set.size) continue; try { frag.setColor(t3, set); } catch (e) { continue; } let a = applied.get(frag); if (!a) applied.set(frag, a = new Set()); for (const id of set) a.add(id); }
+        }
+        statusState.applied = applied;
+    }
+    statusState.colorOn = true;
+}
+async function statusSet(code) {
+    if (selectedID == null) return;
+    const ids = new Set(selIdSet()); ids.add(selectedID);
+    const m = statusMap(), day = new Date().toISOString().slice(0, 10), nm = $('sel-name').textContent || '';
+    for (const id of ids) { if (code === 0) delete m[id]; else m[id] = [code, id === selectedID ? nm : '', day]; }
+    if (!statusSave()) return;
+    if (statusState.colorOn) await statusApplyColor();
+    toast((code ? '🚦 ' : '↺ ') + T2(STATUS[code].vi, STATUS[code].en) + ' · ' + ids.size.toLocaleString(LANG) + T2(' mục', ' items'), 2500);
+    dataRender();
+}
+function dataRenderStatus(body) {
+    const m = statusMap(), cnt = [0, 0, 0, 0], geo = allGeoIds();
+    for (const k in m) { if (geo.has(parseInt(k, 10))) cnt[m[k][0]]++; }
+    if (selectedID != null) {
+        body.appendChild(dEl('div', 'd-h', T2('Đang chọn: ', 'Selected: ') + ($('sel-name').textContent || '#' + selectedID)));
+        const act = dEl('div', 'd-act');
+        for (let c = 1; c < 4; c++) { const b = dBtn(T2(STATUS[c].vi, STATUS[c].en), () => statusSet(c)); b.style.borderColor = STATUS[c].color; act.appendChild(b); }
+        act.appendChild(dBtn(T2('Bỏ đánh dấu', 'Unmark'), () => statusSet(0)));
+        body.appendChild(act);
+    } else body.appendChild(dEl('div', 'd-note', T2('Chạm chọn một cấu kiện hoặc cụm trên mô hình, rồi mở lại thẻ này để đánh dấu.', 'Tap a part or an assembly in the model, then reopen this tab to mark it.')));
+    body.appendChild(dEl('div', 'd-h', T2('Tổng hợp (theo chi tiết có hình)', 'Summary (parts with geometry)')));
+    const wrap = dEl('div', 'f-list');
+    for (let c = 1; c < 4; c++) {
+        const r = dEl('div', 'f-row'), dot = dEl('span', 'f-dot'); dot.style.background = STATUS[c].color;
+        r.appendChild(dot); r.appendChild(dEl('span', 'f-name', T2(STATUS[c].vi, STATUS[c].en))); r.appendChild(dEl('span', 'f-n', cnt[c].toLocaleString(LANG)));
+        if (cnt[c]) r.appendChild(dBtn(T2('Bay tới', 'Fly to'), () => { const ids = []; for (const k in m) if (m[k][0] === c) ids.push(parseInt(k, 10)); dataFly(ids.filter((id) => geo.has(id))); }));
+        wrap.appendChild(r);
+    }
+    const r0 = dEl('div', 'f-row'); r0.appendChild(dEl('span', 'f-dot')); r0.appendChild(dEl('span', 'f-name', T2(STATUS[0].vi, STATUS[0].en))); r0.appendChild(dEl('span', 'f-n', Math.max(0, geo.size - cnt[1] - cnt[2] - cnt[3]).toLocaleString(LANG)));
+    wrap.appendChild(r0); body.appendChild(wrap);
+    const act2 = dEl('div', 'd-act');
+    act2.appendChild(dBtn(statusState.colorOn ? T2('Tắt tô màu trạng thái', 'Turn status colours off') : T2('Tô màu theo trạng thái', 'Colour by status'), async () => { if (statusState.colorOn) statusClearColor(); else await statusApplyColor(); dataRender(); }, 'primary'));
+    act2.appendChild(dBtn(T2('Xuất CSV', 'Export CSV'), async () => {
+        const out = [[T2('Trạng thái lắp dựng', 'Erection status'), dataModelName()], [T2('Ngày xuất', 'Exported'), new Date().toLocaleString(LANG)], ['ExpressID', T2('Tên', 'Name'), 'Tag', T2('Trạng thái', 'Status'), T2('Ngày đánh dấu', 'Marked on')]];
+        const keys = Object.keys(m);
+        for (let i = 0; i < keys.length; i++) {
+            const id = parseInt(keys[i], 10), a = await currentModel.getProperties(id).catch(() => null);
+            out.push([id, (a && a.Name?.value) ?? m[keys[i]][1] ?? '', (a && a.Tag?.value) ?? '', T2(STATUS[m[keys[i]][0]].vi, STATUS[m[keys[i]][0]].en), m[keys[i]][2] || '']);
+        }
+        dataExportCsv('TrangThai_' + dataModelName() + '_' + dataStamp() + '.csv', out);
+    }));
+    body.appendChild(act2);
+    body.appendChild(dEl('div', 'd-note', T2('Trạng thái lưu trên máy này, gắn với tên file và mã ExpressID. Xuất lại IFC từ phần mềm gốc có thể đổi mã — hãy xuất CSV để lưu trữ.', 'Statuses stay on this device, tied to this file name and ExpressIDs. Re-exporting the IFC may renumber IDs — export CSV for your records.')));
+}
+$('chip-status').onclick = () => dataOpen('status');
+
+// ── (5) HỘP CẮT QUANH LỰA CHỌN ───────────────────────────────────────────────
+let clipBoxPlanes = [], clipBase = null; // clipBase: hộp bao lựa chọn (chưa nới)
+function applyClipPlanes() { world.renderer.three.clippingPlanes = (sectionOn ? [sectionPlane] : []).concat(clipBoxPlanes); }
+function clipBoxOff() { clipBoxPlanes = []; clipBase = null; applyClipPlanes(); $('clipbox-bar').classList.remove('show'); }
+// v3.12: thanh trượt nới/thu hộp cắt — 0 = sát lựa chọn, 100 = rộng thêm 3 lần cạnh lớn nhất
+function clipBoxApply(v100) {
+    if (!clipBase) return 0;
+    const sz = clipBase.getSize(new THREE.Vector3()), big = Math.max(sz.x, sz.y, sz.z, 0.1);
+    const mg = 0.02 + Math.pow(v100 / 100, 2) * 3 * big, b = clipBase.clone().expandByScalar(mg);
+    clipBoxPlanes = [
+        new THREE.Plane(new THREE.Vector3(1, 0, 0), -b.min.x), new THREE.Plane(new THREE.Vector3(-1, 0, 0), b.max.x),
+        new THREE.Plane(new THREE.Vector3(0, 1, 0), -b.min.y), new THREE.Plane(new THREE.Vector3(0, -1, 0), b.max.y),
+        new THREE.Plane(new THREE.Vector3(0, 0, 1), -b.min.z), new THREE.Plane(new THREE.Vector3(0, 0, -1), b.max.z),
+    ];
+    applyClipPlanes();
+    $('clipbox-val').textContent = '+' + (UNIT.len !== 'auto' ? fLen(mg) : mg >= 1 ? mg.toFixed(1) + ' m' : Math.round(mg * 1000) + ' mm');
+    return mg;
+}
+$('chip-box').onclick = () => {
+    if (!currentSelMap) return;
+    try {
+        boxer.reset(); boxer.addFragmentIdMap(currentSelMap);
+        const b = boxer.get().clone(); boxer.reset();
+        if (!isFinite(b.min.x) || b.isEmpty()) return;
+        clipBase = b;
+        $('clipbox-slider').value = 26; clipBoxApply(26);
+        $('clipbox-off').textContent = T2('✕ Tắt', '✕ Off'); $('clipbox-lbl').textContent = T2('⬚ Hộp cắt', '⬚ Clip box');
+        $('clipbox-bar').classList.add('show');
+        const sp = b.clone().expandByScalar(0.3).getBoundingSphere(new THREE.Sphere()); world.camera.controls.fitToSphere(sp, true);
+        toast(T2('⬚ Chỉ hiện vùng quanh lựa chọn — kéo thanh trượt để nới/thu.', '⬚ Showing only the region around the selection — drag the slider to widen or tighten.'), 3500);
+    } catch (e) { console.warn('clipbox:', e); }
+};
+$('clipbox-off').onclick = clipBoxOff;
+$('clipbox-slider').addEventListener('input', (e) => clipBoxApply(+e.target.value));
+
+// ── v3.12: QUÉT MÃ QR TRÊN CẤU KIỆN → TÌM & BAY TỚI ──────────────────────────
+// Camera + jsQR (thư viện có sẵn của EasyPDF, nạp khi cần). Dòng đầu của mã QR được coi là tên/mã cấu kiện.
+const qr = { stream: null, raf: 0, cv: null, last: 0 };
+function qrLoadLib() {
+    if (window.jsQR) return Promise.resolve();
+    return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = '../jsqr.js'; sc.onload = () => (window.jsQR ? res() : rej(new Error('jsQR'))); sc.onerror = () => rej(new Error(T2('Không nạp được bộ đọc QR', 'QR reader failed to load'))); document.head.appendChild(sc); });
+}
+function qrStop() {
+    cancelAnimationFrame(qr.raf); qr.raf = 0;
+    if (qr.stream) { try { for (const tr of qr.stream.getTracks()) tr.stop(); } catch (e) {} qr.stream = null; }
+    try { $('qr-video').srcObject = null; } catch (e) {}
+    $('qr-ui').classList.remove('show');
+}
+function qrFound(txt) {
+    qrStop();
+    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+    const code = String(txt).split(/\r?\n/)[0].trim().slice(0, 120);
+    if (!code) return;
+    $('search-input').value = code; $('search-exact').checked = false;
+    toast('🔎 QR: ' + code, 2500);
+    runSearch().then(() => { if (/^✗/.test($('search-result').textContent)) { openSearch(); toast(T2('Không có cấu kiện nào khớp mã QR "', 'No element matches QR "') + code + '"', 4000); } });
+}
+async function qrStart() {
+    if (!currentModel) return;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { toast(T2('Thiết bị này không hỗ trợ quét bằng camera.', 'Camera scanning is not supported on this device.'), 4000); return; }
+    closeSearch();
+    $('qr-hint').textContent = T2('Đưa mã QR trên cấu kiện vào khung hình', 'Point the camera at the QR code on the part');
+    $('qr-cancel').textContent = T2('✕ Hủy', '✕ Cancel');
+    $('qr-ui').classList.add('show');
+    try {
+        await qrLoadLib();
+        let st;
+        try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
+        catch (e) { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: true }); }
+        if (!$('qr-ui').classList.contains('show')) { for (const tr of st.getTracks()) tr.stop(); return; } // đã hủy trong lúc chờ quyền
+        qr.stream = st; const v = $('qr-video'); v.srcObject = st; await v.play().catch(() => {});
+        let tick = 0;
+        const loop = () => {
+            if (!qr.stream) return;
+            const now = performance.now();
+            if (v.readyState >= 2 && v.videoWidth > 0 && now - qr.last > 110) {
+                qr.last = now;
+                try {
+                    const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)), w = Math.max(1, Math.round(v.videoWidth * k)), h = Math.max(1, Math.round(v.videoHeight * k));
+                    if (!qr.cv) qr.cv = document.createElement('canvas');
+                    if (qr.cv.width !== w || qr.cv.height !== h) { qr.cv.width = w; qr.cv.height = h; }
+                    const cx = qr.cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(v, 0, 0, w, h);
+                    const id = cx.getImageData(0, 0, w, h), r = window.jsQR(id.data, w, h, { inversionAttempts: (tick++ % 3 === 0) ? 'attemptBoth' : 'dontInvert' });
+                    if (r && r.data) { qrFound(r.data); return; }
+                } catch (e) { console.warn('QR:', e); }
+            }
+            qr.raf = requestAnimationFrame(loop);
+        };
+        qr.raf = requestAnimationFrame(loop);
+    } catch (e) {
+        qrStop();
+        toast('⚠️ ' + (e && e.name === 'NotAllowedError' ? T2('Chưa cấp quyền camera cho Easy PDF.', 'Camera permission was not granted.') : (e && e.message || e)), 5000);
+    }
+}
+$('search-qr').onclick = qrStart; $('qr-cancel').onclick = qrStop;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') qrStop(); });
+
+// ── (6) CHỤP ẢNH GÓC NHÌN + GHI CHÚ ──────────────────────────────────────────
+const shot = { base: null, strokes: [], cur: null, tool: 'pen' };
+function shotRedraw() {
+    const cv = $('shot-canvas'), g = cv.getContext('2d');
+    g.drawImage(shot.base, 0, 0);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#ef4444'; g.fillStyle = '#ef4444'; g.lineWidth = Math.max(3, cv.width / 180);
+    for (const s of shot.strokes.concat(shot.cur ? [shot.cur] : [])) {
+        if (s.pts.length < 2) continue;
+        if (s.tool === 'arrow') {
+            const a = s.pts[0], b = s.pts[s.pts.length - 1], ang = Math.atan2(b[1] - a[1], b[0] - a[0]), h = g.lineWidth * 4.5;
+            g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+            g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[0] - h * Math.cos(ang - 0.45), b[1] - h * Math.sin(ang - 0.45)); g.lineTo(b[0] - h * Math.cos(ang + 0.45), b[1] - h * Math.sin(ang + 0.45)); g.closePath(); g.fill();
+        } else { g.beginPath(); g.moveTo(s.pts[0][0], s.pts[0][1]); for (let i = 1; i < s.pts.length; i++) g.lineTo(s.pts[i][0], s.pts[i][1]); g.stroke(); }
+    }
+}
+function shotOpen() {
+    if (!currentModel) return;
+    try {
+        const three = world.renderer.three, dom = three.domElement;
+        three.render(world.scene.three, world.camera.three); // vẽ lại rồi chép NGAY (bộ đệm WebGL không được giữ qua khung hình)
+        const base = document.createElement('canvas'); base.width = dom.width; base.height = dom.height;
+        const g = base.getContext('2d'); g.drawImage(dom, 0, 0);
+        // nhãn phép đo là phần tử HTML → vẽ lại lên ảnh
+        const rc = dom.getBoundingClientRect(), k = dom.width / rc.width;
+        g.font = '600 ' + Math.round(13 * k) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        for (const l of measureLabels) {
+            if (l.el.style.display === 'none') continue;
+            const x = parseFloat(l.el.style.left) * k, y = parseFloat(l.el.style.top) * k, tx = l.el.textContent, w = g.measureText(tx).width + 14 * k;
+            g.fillStyle = 'rgba(15,23,42,.88)'; g.fillRect(x - w / 2, y - 11 * k, w, 22 * k); g.fillStyle = '#fcd34d'; g.fillText(tx, x, y);
+        }
+        shot.base = base; shot.strokes = []; shot.cur = null;
+        const cv = $('shot-canvas'); cv.width = base.width; cv.height = base.height;
+        $('shot-note').value = selectedID != null ? ($('sel-name').textContent || '') : '';
+        shotRedraw(); $('shot-ui').classList.add('show');
+    } catch (e) { console.warn('shot:', e); toast('⚠️ ' + (e.message || e), 4000); }
+}
+function shotClose() { $('shot-ui').classList.remove('show'); shot.base = null; shot.strokes = []; }
+function shotSave() {
+    const cv = $('shot-canvas'), k = cv.width / 412, bar = Math.round(46 * Math.max(1, k));
+    const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height + bar;
+    const g = out.getContext('2d'); g.drawImage(cv, 0, 0);
+    g.fillStyle = '#0f172a'; g.fillRect(0, cv.height, out.width, bar);
+    g.fillStyle = '#e2e8f0'; g.textBaseline = 'middle'; g.font = '600 ' + Math.round(bar * 0.3) + 'px sans-serif';
+    const note = $('shot-note').value.trim(), d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    const stamp = p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    g.fillText((note || dataModelName()).slice(0, 70), Math.round(bar * 0.25), cv.height + bar * 0.32);
+    g.fillStyle = '#94a3b8'; g.font = Math.round(bar * 0.24) + 'px sans-serif';
+    g.fillText((note ? dataModelName() + ' · ' : '') + stamp, Math.round(bar * 0.25), cv.height + bar * 0.72);
+    const name = 'IFC_' + dataModelName().slice(0, 50) + '_' + dataStamp() + '.png', url = out.toDataURL('image/png');
+    if (EMBED) { try { window.parent.postMessage({ type: 'easypdf-ifc-save-png', name, dataUrl: url }, location.origin); } catch (e) {} }
+    else { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); }
+    toast('📸 ' + name, 3000);
+    shotClose();
+}
+{
+    const cv = $('shot-canvas');
+    const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.addEventListener('pointerdown', (e) => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} shot.cur = { tool: shot.tool, pts: [at(e)] }; });
+    cv.addEventListener('pointermove', (e) => { if (!shot.cur) return; e.preventDefault(); shot.cur.pts.push(at(e)); shotRedraw(); });
+    const end = () => { if (!shot.cur) return; if (shot.cur.pts.length > 1) shot.strokes.push(shot.cur); shot.cur = null; shotRedraw(); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    const setTool = (tl) => { shot.tool = tl; $('shot-pen').classList.toggle('on', tl === 'pen'); $('shot-arrow').classList.toggle('on', tl === 'arrow'); };
+    $('shot-pen').onclick = () => setTool('pen'); $('shot-arrow').onclick = () => setTool('arrow');
+    $('shot-undo').onclick = () => { shot.strokes.pop(); shotRedraw(); };
+    $('shot-save').onclick = shotSave; $('shot-close').onclick = shotClose;
+    $('btn-shot').onclick = shotOpen;
+}
+window.__ifcTest2 = { filterState, filterCollect, filterApply, phaseCollect, clipBoxApply, qrStart, statusSet, statusApplyColor, statusState, viewCapture, viewRestore, weightOfIds, shot, clip: () => clipBoxPlanes.length };
+
+
+// ═══ v3.15: NGĂN XẾP Ở ĐÁY + NÚT "⋯ THÊM" CỦA THANH CHỌN ═════════════════════
+{
+    const dock = $('dock'), more = $('sel-more'), mb = $('chip-more');
+    const tcol = $('toolcol');
+    const setH = () => {
+        const r = dock.getBoundingClientRect();
+        document.documentElement.style.setProperty('--dock-h', Math.round(r.height) + 'px');
+        // cột nút bên phải không đủ chỗ phía trên ngăn xếp → xếp 2 cột (khỏi bị ngăn xếp đè lên nút cuối cột)
+        const n = [...tcol.children].filter((e) => getComputedStyle(e).display !== 'none').length, need = 64 + n * 44 + Math.max(0, n - 1) * 8 + 10;
+        document.body.classList.toggle('tc2', r.top < need);
+    };
+    addEventListener('resize', setH);
+    try { new ResizeObserver(setH).observe(dock); } catch (e) {}
+    setH();
+    const cb = $('coord-bar');
+    try { new MutationObserver(() => document.body.classList.toggle('coordshow', cb.classList.contains('show'))).observe(cb, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+    const closeMore = () => { more.classList.remove('show'); mb.setAttribute('aria-expanded', 'false'); };
+    mb.onclick = (e) => { e.stopPropagation(); const on = !more.classList.contains('show'); more.classList.toggle('show', on); mb.setAttribute('aria-expanded', String(on)); };
+    more.addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(closeMore, 0); });
+    document.addEventListener('pointerdown', (e) => { if (more.classList.contains('show') && !e.target.closest('#sel-more,#chip-more')) closeMore(); }, true);
+    window.__closeSelMore = closeMore;
+    window.__selMoreLang = () => {
+        $('chip-sum').textContent = 'Σ ' + massName();
+        $('chip-status').textContent = T2('🚦 Trạng thái', '🚦 Status');
+        $('chip-box').textContent = T2('⬚ Hộp cắt', '⬚ Clip box');
+        mb.title = T2('Thêm', 'More'); $('chip-clear').setAttribute('aria-label', T2('Bỏ chọn', 'Deselect'));
+        // màn hẹp (≤380 px): bỏ biểu tượng đầu nhãn của 2 nút dài để cả hàng vừa một dòng
+        const narrow = innerWidth <= 380, strip = (s) => String(s).replace(/^[^\p{L}\p{N}]+/u, '');
+        $('chip-props').textContent = narrow ? strip(t('props')) : t('props');
+        $('chip-zoomsel').textContent = narrow ? strip(t('zoomSel')) : t('zoomSel');
+    };
+    window.__selMoreLang();
+    addEventListener('resize', () => window.__selMoreLang());
+}
+// ═══ v3.02: nút Back — đóng từng lớp giao diện, lớp trên cùng trước; hết lớp mới trả false (EasyPDF thoát trình xem) ═══
+function ifcBackStep() {
+    const shown = (id) => { const e = $(id); return !!e && e.classList.contains('show'); };
+    if (shown('heavy-panel') || shown('loading')) return false;    // đang chọn cách mở / đang nạp → thoát hẳn
+    if (shown('shot-ui')) { shotClose(); return true; } // v3.11
+    if (shown('sel-more')) { window.__closeSelMore && window.__closeSelMore(); return true; } // v3.15
+    if (shown('qr-ui')) { qrStop(); return true; } // v3.12
+    if (shown('prop-panel')) { $('prop-panel').classList.remove('show'); return true; }
+    if (shown('data-panel')) { $('data-panel').classList.remove('show'); return true; }
+    if (shown('search-panel')) { closeSearch(); return true; }
+    if (shown('file-list-panel')) { closeFileList(); return true; }
+    if (shown('settings-pop') || shown('views-pop')) { $('settings-pop').classList.remove('show'); $('views-pop').classList.remove('show'); return true; }
+    if (measureMode) { $('btn-measure').click(); return true; }
+    if (sectionOn) { toggleSection(false); return true; }
+    if (clipBoxPlanes.length) { clipBoxOff(); return true; } // v3.11
+    if (shown('sel-chip')) { clearSelection(); return true; }
+    return false;
+}
+
 // ═══ EasyPDF v2.89: CHẠY NHÚNG TRONG EASYPDF ════════════════════════════════
 // Trang được EasyPDF mở trong <iframe src="ifc/index.html?embed=1">. Khối này chạy SAU khi
 // engine đã sẵn sàng (sau các lệnh await cấp cao ở trên), nên báo "ready" là an toàn.
@@ -2844,21 +4491,26 @@ const EMBED = (() => { try { return new URLSearchParams(location.search).get('em
 if (EMBED) {
     document.body.classList.add('embed');
     const toParent = (msg) => { try { window.parent.postMessage(msg, location.origin); } catch (e) {} };
-    $('ddc-back').addEventListener('click', () => toParent({ type: 'easypdf-ifc-close' }));
+    $('ddc-back').addEventListener('click', () => { if (!ifcBackStep()) toParent({ type: 'easypdf-ifc-close' }); });
+    $('ddc-home').addEventListener('click', () => toParent({ type: 'easypdf-ifc-close' }));
     window.addEventListener('message', async (ev) => {
         if (ev.origin !== location.origin || ev.source !== window.parent) return;
         const d = ev.data || {};
+        if (d.type === 'easypdf-ifc-back') { toParent({ type: 'easypdf-ifc-back-result', handled: ifcBackStep() }); return; }
         if (d.type !== 'easypdf-ifc-open' || !(d.file || (d.src && d.src.url))) return;
         try {
             if (d.src && d.src.url) { // v2.90: đọc theo khúc, không chép cả file vào RAM JS
                 const name = d.name || (d.file && d.file.name) || 'model.ifc';
                 const rd = makeRangeReader(d.src.url, d.src.size);
-                if (rd) { await loadIfcFile({ __disk: true, uri: d.src.url, size: rd.size, name, __reader: rd }, name); return; }
+                if (rd) { await loadIfcFile({ __disk: true, uri: d.src.url, size: rd.size, name, __reader: rd, __file: (d.file instanceof Blob) ? d.file : null }, name); return; }
                 console.warn('IFC: nguồn không đọc được theo khúc — nạp cả tệp như cũ');
                 if (!d.file) {
+                    // v3.10: tải một lượt (không Range) thành Blob — không chép vào bộ nhớ JS; file lớn được bộ đọc nhanh đọc thẳng từ Blob
+                    try { $('loading').classList.add('show'); $('loading-text').textContent = (LANG === 'vi') ? '📥 Đang nhận file từ điện thoại…' : '📥 Receiving the file…'; } catch (e) {}
                     const r = await fetch(d.src.url, { cache: 'no-store' });
                     if (!r.ok) throw new Error('HTTP ' + r.status);
-                    await loadIfcFile(await r.arrayBuffer(), name);
+                    const blob = await r.blob();
+                    await loadIfcFile(new File([blob], name, { type: 'application/octet-stream' }), name);
                     return;
                 }
             }

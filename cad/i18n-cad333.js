@@ -1,0 +1,6 @@
+// v3.33.1 — bản dịch cho thông báo nhận đơn vị CAD. Nạp SAU i18n-cad326.js.
+(function () {
+  var A = {"Tệp ghi đơn vị inch nhưng kích thước trong bản vẽ giống hệ mm — app dùng mm. Nếu sai, đổi ở Tuỳ chọn → Đơn vị gốc.": {"en": "The file says inches, but the drawing dimensions look metric (mm) — the app uses mm. If wrong, change it in Options → Drawing unit.", "id": "Berkas menyatakan inci, tetapi ukuran gambar tampak metrik (mm) — aplikasi memakai mm. Jika salah, ubah di Opsi → Satuan gambar.", "ko": "파일에는 인치로 기록되어 있지만 도면 치수는 미터법(mm)으로 보여 mm를 사용합니다. 틀리면 옵션 → 도면 단위에서 변경하세요.", "ja": "ファイルの単位はインチですが、寸法はメートル系（mm）に見えるため mm を使用します。違う場合は オプション → 図面の単位 で変更してください。", "zh-CN": "文件标注为英寸，但图纸尺寸看起来是公制（毫米）——应用按毫米处理。如不对，请在 选项 → 图纸单位 中更改。", "fil": "Inches ang nakasaad sa file, pero mukhang metric (mm) ang mga sukat ng drawing — mm ang gamit ng app. Kung mali, baguhin sa Options → Drawing unit.", "hi": "फ़ाइल में इंच लिखा है, पर ड्रॉइंग के माप मीट्रिक (मिमी) जैसे लगते हैं — ऐप मिमी का उपयोग करता है। गलत हो तो विकल्प → ड्रॉइंग इकाई में बदलें।", "pt": "O arquivo indica polegadas, mas as cotas do desenho parecem métricas (mm) — o app usa mm. Se estiver errado, altere em Opções → Unidade do desenho."}};
+  if (typeof CAD_TR === "undefined") window.CAD_TR = {};
+  for (var k in A) { var o = CAD_TR[k] || (CAD_TR[k] = {}); for (var l in A[k]) if (!o[l]) o[l] = A[k][l]; }
+})();
