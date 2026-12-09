@@ -1,0 +1,134 @@
+Easy PDF — bản đóng gói tách module (sinh bởi tools/tach-module.js, phiên bản 349)
+
+index.html  1951 KB
+lib-04-pdfjs.js  389 KB
+lib-06-pdf-lib.js  513 KB
+lib-07-jszip.js  95 KB
+lib-08-pako.js  22 KB
+lib-09-utif.js  92 KB
+pdf.worker.js  1384 KB
+app-01.js  100 KB
+      ĐA NGÔN NGỮ
+      HẾT v2.90 TỆP NẶNG
+      HẾT v2.91 LỊCH SỬ
+      FILE ĐƠN: Xem / Tách
+      TRÌNH XEM: thumbnail trái + chọn nhiều + menu chuột phải
+app-02.js  119 KB
+      Lưu / Lưu thành… (File System Access)
+      Lưu / Lưu thành… v2.60: xác nhận native thật + Android CREATE_DOCUMENT
+      CHÈN TRANG: kéo PDF/ảnh thả vào thanh trang bên trái
+      CÔNG CỤ CHÚ THÍCH: vẽ hình, chữ, highlight, ảnh, ghi chú
+      v2.66 P2: Sticky Note composer cho mobile
+      Kính lúp: chỉ phóng to nội dung trong trang
+      Bảng công cụ chú thích xổ xuống
+      MỤC LỤC TÀI LIỆU (bookmark nhúng trong PDF)
+      Pan: giữ chuột trái kéo rê trang
+      REVISION CLOUD — chọn / di chuyển / đổi cỡ
+app-03.js  106 KB
+      nhúng chú thích vào PDF khi xuất
+      PHIÊN LÀM VIỆC / TÌM KIẾM / CON DẤU / IN / NÉN / SO SÁNH
+      DỊCH ĐOẠN VĂN (quét chọn cả đoạn)
+      GỘP THEO TRANG
+app-04.js  100 KB
+      Xử lý ảnh khi gộp
+      TIFF (UTIF.js nhúng sẵn, đã vá)
+      Tab & đóng
+      HẾT Android incoming/default-file router
+      HẾT KHỐI WORD / EXCEL
+app-05.js  103 KB
+      v2.87: VẼ HÌNH BẰNG SVG
+      v2.87: BIỂU ĐỒ (cột/thanh, đường, vùng, tròn/vành khuyên)
+app-06.js  138 KB
+      HẾT KHỐI SỬA TÀI LIỆU
+      HẾT v2.94 EXCEL GIỐNG BẢN GỐC
+app-07.js  104 KB
+      HẾT v3.06 EXCEL TRÊN ĐIỆN THOẠI
+      HẾT v2.94 WORD GIỐNG BẢN GỐC
+      HẾT v2.94 BIỂU ĐỒ
+      HẾT v2.96 .doc
+      mở / kéo thả file
+      TÍNH NĂNG XEM TRÊN ĐIỆN THOẠI (v2.9)
+      HẾT KHỐI TÍNH NĂNG ĐIỆN THOẠI
+      TẠO / SỬA MỤC LỤC (OUTLINE) — v2.10
+app-08.js  268 KB
+      HẾT KHỐI MỤC LỤC
+      NÚT CỜ CHỌN NGÔN NGỮ — v2.13
+      HẾT KHỐI NÚT NGÔN NGỮ
+      THANH THAO TÁC NHANH + KÍNH LÚP + MỞ LẠI TỆP — v2.14
+      HẾT KHỐI v2.14
+      EasyPDF v2.32 — Mobile UI controller (v2.31 base)
+app-09.js  110 KB
+app-10.js  117 KB
+      HẾT PHOTO VIEWER / EDITOR
+      HẾT MÔ HÌNH IFC 3D
+      GIAO DIỆN
+app-11.js  110 KB
+      HẾT v2.93 MÃ QR
+      HÌNH HỌC / ẢNH
+      CHỈNH ẢNH: sáng · tương phản · màu/xám/đen-trắng
+      TRẠNG THÁI
+      GIAO DIỆN
+      VẼ KHUNG XEM
+      CỬ CHỈ
+      GẮN SỰ KIỆN
+      XUẤT PDF
+      ĐIỂM VÀO + NÚT BACK ANDROID
+app-12.js  132 KB
+      HẾT v3.01 SCAN TÀI LIỆU
+      v2.94: thanh cuộn luôn hiện cho màn hình chính
+      HẾT v2.94 thanh cuộn màn hình chính
+      v3.00: liên kết nhà phát triển ở chân màn hình chính
+      v3.09: dịch giao diện Sửa ảnh mới (en, id, fil, hi, ko, ja, zh-CN)
+app-13.js  104 KB
+app-14.js  107 KB
+      HẾT v3.18 MODULE xlsbin
+      HẾT v3.18 MODULE xlfmt
+      HẾT v3.18 MODULE oxview
+      HẾT v3.19 MODULE oxsize
+      HẾT v3.20 MODULE cad
+      HẾT v3.21 MODULE xlhtml
+app-15.js  109 KB
+      HẾT v3.21 MODULE calc
+      HẾT v3.22 MODULE i18n
+      HẾT v3.25 MODULE scanenh
+      HẾT v3.25 MODULE scangeo
+app-16.js  207 KB
+      HẾT v3.26 MODULE notes
+      HẾT v3.26 MODULE oxguide
+      HẾT v3.26 MODULE compress
+app-17.js  377 KB
+      HẾT v3.26 MODULE home
+      HẾT v3.26 MODULE ppt
+      v3.26 MODULE i18n — SINH TỰ ĐỘNG bởi tools/i18n-326/dich326.cjs, đừng sửa tay
+app-18.js  103 KB
+      HẾT v3.26 MODULE i18n
+      HẾT v3.27 MODULE ink
+      2) Máy tính bỏ túi: mặc định chỉ ở màn hình chính
+      3) Cắt ảnh đã chèn vào PDF (cả mã QR)
+      4) Ảnh → PDF: không đổi sang PNG (tệp phình 6–30 lần)
+      HẾT v3.27 MODULE fix
+      HẾT v3.33 MODULE stab
+      HẾT v3.27 MODULE print
+      HẾT v3.26 MODULE emf
+      HẾT v3.27 MODULE emfplus
+app-19.js  12 KB
+      HẾT v3.27 MODULE wmf
+      HẾT v3.36 MODULE meas
+      v4.0 MODULE save — bản dịch cho lưu bản mới qua native Android
+      HẾT v4.0 MODULE save
+
+── ifc/ — MÔ HÌNH 3D: STEP LỚN (v4.3.1, bản 349) ───────────────────────────────
+Phụ thuộc một chiều: app.js → mesh3d.js → step-run.js → (step-cache.js, libs/occt/step-index-worker.js → step-big.js, libs/occt/step-worker.js)
+ifc/mesh3d.js                    đọc GLB/STL/OBJ/FBX/STEP → dạng trung gian; STEP > 20 MB hoặc có nguồn đọc theo đoạn → step-run.js
+ifc/step-run.js                  điều phối dựng STEP lớn theo mẻ: worker chỉ mục (sống suốt) + worker OpenCascade (tạo lại khi heap
+                                 wasm vượt trần), chia đôi mẻ khi hết RAM, chạy tiếp từ bộ đệm, nút Dừng · API: stepBig, mergeBatch, clearStepTrail
+ifc/step-cache.js                bộ đệm IndexedDB 'easy-step-cache2' ghi TỪNG MẺ (chạy tiếp sau khi app bị tắt; mở lại tức thì)
+                                 · API: load, writer(begin/put/info/finish), prune, clearAll · trần 300 MB/mô hình (điện thoại), giữ 2 mô hình
+ifc/libs/occt/step-big.js        LÕI thuần (không DOM; chạy được trong Node): chỉ mục đọc theo khúc, gắn nhóm theo khối hình, khung gọn,
+                                 đơn vị + kích thước mô hình, tên sản phẩm → lọc bu lông · API: indexStep, planBatches, batchSpans, buildBatch, isSmallPartName
+ifc/libs/occt/step-index-worker.js  worker giữ nguồn tệp (buffer/Blob/URL Range/nhờ luồng chính đọc) + chỉ mục; cắt STEP con cho từng mẻ
+ifc/libs/occt/step-worker.js     worker OpenCascade: tệp nhỏ một lượt; tệp lớn một mẻ/lần, gộp mảnh nhỏ cùng màu khi mô hình > 2.500 khối
+Cài đặt ⚙️ mới: Độ mịn STEP "Rất thô" (mặc định trên điện thoại khi tệp > 100 MB, nếu chưa tự chọn) · "Bu lông, ốc vít (STEP): Hiện/Ẩn"
+v4.3.1: dung sai theo CỠ TỪNG CHI TIẾT (có trần) + ngân sách tam giác · vẽ STEP HAI MẶT (tệp mặt rời) · 2–4 worker OpenCascade song song
+        · "Tô màu theo loại (STEP)": step-big.js kindOf() phân loại theo tên sản phẩm (bu lông · khí nén · khung · điện), mẻ không trộn loại,
+          màu ở mesh3d.js STEP_KIND_COLOR · worker nạp step-big.js kèm ?v= (WebView lưu bộ đệm lâu)

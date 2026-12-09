@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bản vẽ CAD</title>
+<style>
+/* v3.21: giao diện mới — thanh tên ẩn, chip kiểu đo, cột zoom, menu quạt góc dưới-trái, thẻ kết quả. Nền đặc (không làm mờ) cho nhẹ máy. */
+:root{--bg:#0f1524;--panel:#1b2437;--panel2:#26314a;--line:#3a4763;--txt:#eef2f9;--mut:#9fb0cb;--acc:#2563eb;--amber:#facc15;--fan:#1d2940;--pri:#ffffff;--pri-t:#0f1524}
+body.light{--bg:#ffffff;--panel:#f3f5f9;--panel2:#e4e9f2;--line:#c2cbd9;--txt:#111827;--mut:#55617a;--acc:#1d4ed8;--amber:#a16207;--fan:#e9eef7;--pri:#111827;--pri-t:#ffffff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;min-height:40px}
+button:active{filter:brightness(1.18)}
+button.on{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
+button:disabled{opacity:.45}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+/* thanh tên tệp: ẩn, hiện tạm khi mở tệp / chạm tay nắm / vuốt từ mép trên */
+#top{position:fixed;left:0;right:0;top:0;z-index:26;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--panel);border-bottom:1px solid var(--line);transform:translateY(-105%);transition:transform .22s ease}
+#top.show{transform:none}
+#top .ic{min-width:42px;padding:8px 0;font-size:18px;flex:0 0 auto;background:transparent;border-color:transparent}
+#fname{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px}
+#fname small{display:block;font-weight:400;color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+#fn-unit{flex:0 0 auto;color:var(--mut);font-size:13px}
+#top-handle{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translateX(-50%);z-index:21;width:64px;min-height:26px;height:26px;padding:0;border:0;background:transparent;color:var(--mut);font-size:18px;line-height:20px}
+#mode-chip-t{display:flex;align-items:center;gap:6px}
+#mode-chip{position:fixed;left:10px;top:calc(12px + env(safe-area-inset-top));z-index:22;display:flex;align-items:center;gap:8px;color:#fff;padding:8px 14px;border-radius:14px;background:var(--panel);font-size:14.5px;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+#mode-chip i{font-style:normal;font-size:11px;color:var(--mut)}
+#mode-menu{position:fixed;left:10px;right:10px;max-width:420px;z-index:27;display:none;grid-template-columns:1fr 1fr;gap:4px;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.4);max-height:70vh;overflow:auto}
+#mode-menu.show{display:grid}
+#mode-menu button{text-align:left;background:transparent;border-color:transparent;padding:9px 10px;display:flex;align-items:center;gap:8px;font-size:13.5px}
+#mode-menu button b,#mode-chip b{display:inline-block;width:22px;text-align:center;font-weight:600;font-size:16px}
+#mode-menu button.on{background:var(--panel2)}
+#zoomcol{position:fixed;right:10px;top:calc(12px + env(safe-area-inset-top));z-index:22;display:flex;flex-direction:column;gap:10px}
+body.light #mode-chip{color:var(--txt)}
+#unit-menu{position:fixed;right:64px;z-index:27;display:none;flex-direction:column;gap:2px;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.4);min-width:200px;max-height:70vh;overflow:auto}
+#unit-menu.show{display:flex}
+#unit-menu button{text-align:left;background:transparent;border-color:transparent;padding:9px 12px;color:var(--txt)}
+#unit-menu button.on{background:var(--panel2);color:var(--amber)}
+#unit-menu .note{padding:4px 12px 6px}
+#zoomcol #b-unit{font-size:13px;font-weight:700;letter-spacing:-.2px}
+#zoomcol button{width:46px;height:46px;min-height:46px;padding:0;font-size:20px;color:#fff;border-radius:14px;background:var(--panel);box-shadow:0 3px 10px rgba(0,0,0,.3)}
+body.light #zoomcol button{color:var(--txt)}
+#coord{position:fixed;left:10px;z-index:15;font-size:11.5px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px 7px;font-variant-numeric:tabular-nums;pointer-events:none;opacity:.92}
+/* menu quạt */
+#fan{position:fixed;left:0;bottom:0;z-index:23;width:214px;height:214px;touch-action:none;pointer-events:none}
+#fan-bg{position:absolute;left:0;bottom:0;width:100%;height:100%;border-radius:0 100% 0 0;background:var(--fan);border:1px solid var(--line);border-left:0;border-bottom:0;opacity:.96;pointer-events:auto}
+#fan .fi{position:absolute;width:68px;height:54px;min-height:0;padding:0;background:transparent;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;color:var(--txt);pointer-events:auto;border-radius:14px}
+#fan .fi svg{display:block}
+#fan .fi.on{background:var(--pri);color:var(--pri-t)}
+#fan-c{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:58px;height:58px;min-height:0;padding:0;border-radius:50%;background:var(--pri);border:3px solid rgba(128,128,128,.35);color:var(--pri-t);font-size:26px;line-height:1;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#fan.min #fan-bg,#fan.min .fi,#fan.min #fan-tip{display:none}
+#fan-tip{position:absolute;left:96px;top:-22px;white-space:nowrap;font-size:12.5px;color:var(--txt);opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#fan-tip.show{opacity:1}
+/* đáy: gợi ý + thẻ kết quả */
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:24;display:flex;flex-direction:column;gap:6px;padding:6px 10px calc(8px + env(safe-area-inset-bottom));pointer-events:none}
+#dock>*{pointer-events:auto}
+#hint{display:none;align-self:center;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:5px 14px;font-size:12.5px;text-align:center;max-width:100%}
+#hint.show{display:block}
+#res{display:none;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 12px 10px 16px;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#res.show{display:flex}
+#res-main{flex:1 1 auto;min-width:0}
+#res-lab{font-size:12.5px;color:var(--mut)}
+#res-big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;word-break:break-word;line-height:1.2}
+#res-sub{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#r-undo{flex:0 0 auto;width:44px;padding:0;font-size:18px;background:transparent}
+#r-done{flex:0 0 auto;min-height:44px;padding:8px 18px;font-size:15px;font-weight:600;background:var(--pri);border-color:var(--pri);color:var(--pri-t);border-radius:14px}
+#loupe{position:fixed;z-index:30;width:132px;height:132px;border-radius:50%;border:2px solid var(--amber);box-shadow:0 6px 20px rgba(0,0,0,.45);display:none;background:var(--bg);pointer-events:none}
+#over{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg);padding:24px;text-align:center}
+#over.show{display:flex}
+#over .big{font-size:17px;font-weight:600}
+#over .sub{color:var(--mut);max-width:520px;white-space:pre-line}
+#over .x{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));width:44px;font-size:18px}
+#spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:72%;display:none;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 32px rgba(0,0,0,.4);padding-bottom:env(safe-area-inset-bottom)}
+.sheet.show{display:flex}
+.sheet h3{margin:0;padding:12px 14px 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.sheet h3 span{flex:1}
+.sheet h3 button{min-height:34px;padding:4px 10px;font-size:12.5px}
+.sheet .body{overflow:auto;padding:0 8px 10px}
+.lyr{display:flex;align-items:center;gap:10px;padding:9px 8px;border-bottom:1px solid var(--line)}
+.lyr input{width:20px;height:20px;flex:0 0 auto}
+.lyr i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line);flex:0 0 auto}
+.lyr b{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{display:flex;align-items:center;gap:8px;padding:9px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row label,.row .grow{flex:1;min-width:120px}
+.row select{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:110px}
+.row .v{font-weight:600;font-variant-numeric:tabular-nums}
+.row small{display:block;color:var(--mut)}
+.grid5{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;padding:4px 6px 8px}
+.note{color:var(--mut);font-size:12px;padding:8px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);z-index:60;background:rgba(15,23,42,.94);color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;display:none;max-width:90%;text-align:center}
+#shade{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.35);display:none}
+#shade.show{display:block}
+@media (orientation:landscape){#dock{left:224px;align-items:flex-end}#res{min-width:340px;max-width:100%}#hint{align-self:flex-end}}
+.only{min-height:32px;padding:2px 9px;font-size:15px;flex:0 0 auto}
+#ly-q,#fd-q{width:100%;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit;margin:2px 0 6px}
+.qline{display:flex;gap:8px;padding:0 8px}.qline input{flex:1}.qline button{flex:0 0 auto;min-height:40px;margin:2px 0 6px}
+.fr{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 8px}
+.fr b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr small{color:var(--mut);font-size:11.5px}
+.tabs{display:flex;gap:6px;padding:0 8px 6px}.tabs button{flex:1;min-height:36px;font-size:13px}
+.st{display:grid;grid-template-columns:1fr auto auto;gap:8px;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-height:0;font-size:13px}
+.st span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st span+span{text-align:right;font-variant-numeric:tabular-nums}
+.st.c4{grid-template-columns:1.2fr .55fr 1fr 1fr}.st.h{color:var(--mut);font-size:11.5px;font-weight:600}.st.on{background:rgba(34,211,238,.16)}.st.sep{border:0;min-height:6px;padding:0}
+.st:not(.c4):not(.h) span:nth-child(2){font-weight:700}
+.row select{flex:1;min-width:120px}.row label.ck{display:flex;align-items:center;gap:8px;flex:1}.row label.ck input{width:20px;height:20px}
+.btns{display:flex;gap:8px;padding:10px 8px;flex-wrap:wrap}.btns button{flex:1;min-width:110px}.btns .pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#info{position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;max-width:420px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.45);padding:10px 12px}
+#info.show{display:block}#info h4{margin:0 0 6px;display:flex;align-items:center;gap:8px;font-size:14.5px}#info h4 #info-t{flex:1;display:flex;align-items:center;gap:8px}
+#info h4 i{width:14px;height:14px;border-radius:4px;border:1px solid var(--line)}#info h4 button{min-height:32px;padding:3px 10px;font-size:12.5px}
+#info-b div{display:flex;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}#info-b span{color:var(--mut);flex:0 0 36%}#info-b b{font-weight:500;flex:1;word-break:break-word;user-select:text;-webkit-user-select:text}
+#qrv{position:fixed;inset:0;z-index:80;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center}
+#qrv.show{display:flex}#qrv video{width:100%;height:100%;object-fit:cover}#qrv .fr2{position:absolute;width:62vmin;height:62vmin;border:3px solid #facc15;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+#qrv p{position:absolute;bottom:calc(90px + env(safe-area-inset-bottom));color:#fff;margin:0;font-size:15px;text-shadow:0 1px 3px #000}
+#qrv button{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));min-width:140px;background:#fff;color:#111;border:0}
+@media (orientation:landscape){#zoomcol{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<button id="top-handle" aria-label="Hiện tên tệp">⌄</button>
+<div id="top">
+  <button class="ic" id="b-close" aria-label="Đóng">←</button>
+  <button class="ic" id="b-home" aria-label="Trang chủ"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  <div id="fname"><span id="fn-text">Bản vẽ CAD</span><small id="fn-sub"></small></div>
+  <span id="fn-unit"></span>
+  <button class="ic" id="b-open" aria-label="Mở tệp">📂</button>
+  <button class="ic" id="b-more" aria-label="Tuỳ chọn">⋮</button>
+</div>
+
+<button id="mode-chip"><span id="mode-chip-t"></span><i>▼</i></button>
+<div id="mode-menu"></div>
+<div id="zoomcol">
+  <button id="b-home2" aria-label="Trang chủ"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  <button id="b-unit" aria-label="Đơn vị đo"><span id="b-unit-t"></span></button>
+  <button id="b-fit" aria-label="Xem toàn bộ">⛶</button>
+  <button id="b-zin" aria-label="Phóng to">＋</button>
+  <button id="b-zout" aria-label="Thu nhỏ">−</button>
+  <button id="b-zw" aria-label="Phóng theo khung"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+  <button id="b-prev" style="display:none" aria-label="Khung nhìn trước"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+</div>
+<div id="unit-menu"></div>
+<div id="coord" style="display:none"></div>
+
+<div id="fan">
+  <div id="fan-bg"></div>
+  <div id="fan-tip"></div>
+  <button id="fan-c" aria-label="Thu gọn menu">−</button>
+</div>
+
+<div id="dock">
+  <div id="hint"></div>
+  <div id="res">
+    <div id="res-main"><div id="res-lab"></div><div id="res-big"></div><div id="res-sub"></div></div>
+    <button id="r-undo" aria-label="Bỏ điểm vừa đặt">↩</button>
+    <button id="r-done"></button>
+  </div>
+</div>
+
+<canvas id="loupe" width="264" height="264"></canvas>
+
+<div id="shade"></div>
+<div class="sheet" id="sh-layers">
+  <h3><span id="ly-title"></span><button id="ly-all"></button><button id="ly-none"></button><button class="sx">✕</button></h3>
+  <div class="qline"><input id="ly-q" type="search" autocomplete="off"></div>
+  <div class="body" id="ly-list"></div>
+</div>
+<div class="sheet" id="sh-snap">
+  <h3><span id="sn-title"></span><button id="sn-all"></button><button id="sn-none"></button><button class="sx">✕</button></h3>
+  <div class="body"><div class="grid5" id="sn-grid"></div><div class="note" id="sn-note"></div></div>
+</div>
+<div class="sheet" id="sh-hist">
+  <h3><span id="hi-title"></span><button id="s-csv">CSV</button><button id="s-undo">↩</button><button id="s-clear"></button><button class="sx">✕</button></h3>
+  <div class="body" id="hi-list"></div>
+</div>
+<div class="sheet" id="sh-sp">
+  <h3><span id="sp-title"></span><button class="sx">✕</button></h3>
+  <div class="body" id="sp-list"></div>
+</div>
+<div class="sheet" id="sh-set">
+  <h3><span id="set-title"></span><button class="sx">✕</button></h3>
+  <div class="body">
+    <div class="row"><label id="l-disp"></label><select id="set-disp"></select></div>
+    <div class="row"><label id="l-unit"></label><select id="set-unit"></select></div>
+    <div class="row"><label id="l-dec"></label><select id="set-dec"><option value="0">0</option><option value="1">0,0</option><option value="2">0,00</option><option value="3">0,000</option></select></div>
+    <div class="row"><label id="l-scale"></label><span id="set-scale-val"></span><button id="r-scale"></button><button id="set-scale-reset"></button></div>
+    <div class="row"><label id="l-bg"></label><button id="set-bg"></button></div>
+    <div class="row"><label id="l-rot"></label><button id="set-rot"></button></div>
+    <div class="row"><label id="l-lw"></label><button id="set-lw"></button></div>
+    <div class="row"><label id="l-png"></label><button id="set-png"></button></div>
+    <div class="note" id="set-info"></div>
+  </div>
+</div>
+
+<div class="sheet" id="sh-find">
+  <h3><span id="fd-title"></span><small id="fd-n" style="color:var(--mut);font-weight:400"></small><button class="sx">✕</button></h3>
+  <div class="qline"><input id="fd-q" type="search" autocomplete="off" enterkeyhint="search"><button id="fd-qr" aria-label="QR"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg></button></div>
+  <div class="body" id="fd-list"></div>
+</div>
+<div class="sheet" id="sh-stat">
+  <h3><span id="st-title"></span><button id="st-csv">CSV</button><button class="sx">✕</button></h3>
+  <div class="tabs"><button id="st-block"></button><button id="st-layer"></button><button id="st-title-b"></button></div>
+  <div class="btns" id="st-zone" style="padding-top:0"><button id="st-count"></button><button id="st-all"></button></div>
+  <div class="body" id="st-body"></div>
+</div>
+<div class="sheet" id="sh-exp">
+  <h3><span id="ex-title"></span><button class="sx">✕</button></h3>
+  <div class="body">
+    <div class="row"><label id="l-what"></label><select id="ex-what"></select></div>
+    <div class="row"><label id="l-paper"></label><select id="ex-paper"><option value="auto">A3</option><option value="A4">A4</option><option value="A2">A2</option><option value="A1">A1</option></select></div>
+    <div class="row"><label id="l-dpi"></label><select id="ex-dpi"><option value="150">150 dpi</option><option value="200" selected>200 dpi</option><option value="300">300 dpi</option></select></div>
+    <div class="row"><label class="ck"><input type="checkbox" id="ex-mono"><span id="l-mono"></span></label></div>
+    <div class="row"><label class="ck"><input type="checkbox" id="ex-marks" checked><span id="l-marks"></span></label></div>
+    <div class="btns"><button id="ex-pdf" class="pri"></button><button id="ex-png"></button><button id="ex-open"></button></div>
+    <div class="note" id="ex-msg"></div>
+  </div>
+</div>
+<div id="info"><h4><span id="info-t"></span><button id="info-note"></button><button id="info-x">✕</button></h4><div id="info-b"></div></div>
+<div id="qrv"><video id="qr-v" playsinline muted></video><div class="fr2"></div><p id="qr-msg"></p><button id="qr-x"></button></div>
+
+<div id="over"><button class="x" id="ov-x" aria-label="Đóng">←</button><button class="x" id="ov-home" aria-label="Trang chủ" style="left:62px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M10 20v-6h4v6"/></svg></button><div id="spin"></div><div class="big" id="ov-big"></div><div class="sub" id="ov-sub"></div><button id="ov-btn" style="display:none"></button></div>
+<div id="toast"></div>
+<input type="file" id="pick" accept=".dwg,.dxf" style="display:none">
+<script src="i18n-cad.js?v=337"></script>
+<script src="i18n-cad326.js?v=337"></script>
+<script src="i18n-cad333.js?v=337"></script>
+<script src="cad.js?v=337"></script>
+</body>
+</html>
