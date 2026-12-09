@@ -484,12 +484,12 @@
     const brand=dz.querySelector('.hmBrand');if(!brand)return;
     dz.classList.add('hm4');
     const nm=brand.querySelector('.hmName b');if(nm)nm.innerHTML='Easy<i>PDF</i>';
-    const sub=brand.querySelector('.hmName span');if(sub)sub.textContent='Office & 3D Cad Viewer';
+    const sub=brand.querySelector('.hmName span');if(sub)sub.textContent='PDF & 3D Cad Viewer';
     brand.insertAdjacentHTML('afterbegin',im('logo','hm4Logo'));
     const hero=document.createElement('div');hero.className='hm4Hero';
     hero.innerHTML=im('hero','hm4Eng')+'<div class="hm4Top"><button type="button" data-s="search" aria-label="Tìm kiếm">'+SV.search+'</button><button type="button" data-s="news" aria-label="Có gì mới">'+SV.bell+'<i class="dot"></i></button><button type="button" data-s="settings" aria-label="Cài đặt">'+SV.gear+'</button></div>';
     dz.insertBefore(hero,brand);hero.appendChild(brand);
-    hero.insertAdjacentHTML('beforeend','<div class="hm4Chips">'+[['PDF','linear-gradient(#ff5a5a,#d61f2c)'],['DOCX','linear-gradient(#4a8dff,#1f5fd6)'],['XLSX','linear-gradient(#36c46e,#13893f)'],['PPTX','linear-gradient(#ffa24a,#e8701a)'],['DWG','linear-gradient(#3a62b8,#1d3f8a)'],['IFC','linear-gradient(#b05cff,#7a2fd6)']].map(c=>'<i style="background:'+c[1]+'">'+c[0]+'</i>').join('')+'<button type="button" data-s="formats" aria-label="Định dạng hỗ trợ">•••</button></div>'+
+    hero.insertAdjacentHTML('beforeend','<div class="hm4Chips">'+[['PDF','linear-gradient(#ff5a5a,#d61f2c)'],['DWG','linear-gradient(#3a62b8,#1d3f8a)'],['IFC','linear-gradient(#b05cff,#7a2fd6)']].map(c=>'<i style="background:'+c[1]+'">'+c[0]+'</i>').join('')+'<button type="button" data-s="formats" aria-label="Định dạng hỗ trợ">•••</button></div>'+
       '<div class="hm4Pills"><span>'+SV.bolt+'<em>Đa định dạng trong 1 ứng dụng</em></span><span>'+SV.wifi+'<em>Hoạt động offline</em></span><span>'+SV.shield+'<em>An toàn &amp; Riêng tư</em></span></div>');
     hero.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){e.stopPropagation();sheet(b.dataset.s);}});
     syncDot();
@@ -514,8 +514,7 @@
     if(acts){
       const h=document.createElement('h3');h.className='hmSec hm4StarH';h.innerHTML=SV.star+'<span>Tính năng nổi bật</span>';
       feat=document.createElement('div');feat.className='hm4Feat';feat.setAttribute('role','group');
-      feat.innerHTML='<button type="button" data-f="conv">'+im('f_conv')+'<span>Chuyển đổi<small>Word/Excel/PPT → PDF</small></span></button>'+
-        '<button type="button" data-f="manage">'+im('f_layers')+'<span>Quản lý tài liệu<small>(Yêu thích)</small></span></button>'+
+      feat.innerHTML='<button type="button" data-f="manage">'+im('f_layers')+'<span>Quản lý tài liệu<small>(Yêu thích)</small></span></button>'+
         '<button type="button" data-f="outline">'+im('f_bm')+'<span>Đánh dấu &amp; Mục lục<small>(Bookmark / TOC)</small></span></button>'+
         '<button type="button" data-f="numcmp">'+im('f_num')+'<span>Đánh số trang &amp; Nén file</span></button>';
       acts.after(h);h.after(feat);
@@ -532,8 +531,7 @@
       showNotice(T('Chọn một tệp PDF để mở.'),3500);openViaPicker();
     }
     function featGo(k){
-      if(k==='conv'){showNotice(T('Chọn tệp Word, Excel hoặc PowerPoint, rồi bấm ⋮ → Xuất PDF.'),7000);openViaPicker();}
-      else if(k==='manage')sheet('files','fav');
+      if(k==='manage')sheet('files','fav');
       else if(k==='outline')pickPdfThen('outline');
       else if(k==='numcmp')sheet('numcmp');
     }
@@ -605,7 +603,7 @@
       }
       else if(kind==='formats'){
         const g=(t,a)=>'<h4>'+esc(T(t))+'</h4><p>'+a.map(x=>'<i>'+x+'</i>').join('')+'</p>';
-        shOpen(T('Định dạng hỗ trợ'),'<div class="fmt">'+g('Tài liệu',['PDF','DOCX','DOC','XLSX','XLS','XLSB','CSV','PPTX','TXT'])+g('Ảnh',['JPG','PNG','WEBP','GIF','BMP','AVIF','TIFF','HEIC','SVG'])+g('Bản vẽ & mô hình',['DWG','DXF','IFC','IFCZIP','GLB','GLTF','STL','OBJ','STEP'])+'</div>');
+        shOpen(T('Định dạng hỗ trợ'),'<div class="fmt">'+g('Tài liệu',['PDF'])+g('Ảnh',['JPG','PNG','WEBP','GIF','BMP','AVIF','TIFF','HEIC','SVG'])+g('Bản vẽ & mô hình',['DWG','DXF','IFC','IFCZIP','GLB','GLTF','STL','OBJ','STEP'])+'</div>');
       }
       else if(kind==='numcmp'){
         shOpen(T('Đánh số trang & Nén file'),'<button type="button" class="row" data-k="finish">'+im('f_num')+'<span class="tx">'+esc(T('Đánh số trang & Watermark'))+'</span></button><button type="button" class="row" data-k="cmp"><svg class="ecIc" style="width:34px;height:34px"><use href="#icCompress"></use></svg><span class="tx">'+esc(T('Nén PDF & ảnh'))+'</span></button>',e=>{

@@ -219,34 +219,6 @@
       delete a._orig;delete a._origKey;delete a._origAssetSig;delete a._durlKey;
       commit(before);return true;
     };
-    /* ---- Cắt "ảnh con" trong Chỉnh ảnh (lớp ảnh chèn lên ảnh chính) ---- */
-    const alphaOf=el=>{try{const c=document.createElement('canvas');c.width=c.height=48;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(el,0,0,48,48);const d=x.getImageData(0,0,48,48).data;for(let i=3;i<d.length;i+=4)if(d[i]<250)return true;}catch(_){return true;}return false;};
-    const loadUrl=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u;});
-    G.easyCropLayer=async function(){
-      const a=(typeof peCurrentLayer==='function')?peCurrentLayer():null;
-      if(!a||!a.img){alert(tr('Hãy chọn một ảnh con trước.'));return false;}
-      const r=await cropUi(a.img);G.__epCropBack=null;
-      if(!r||(r.x===0&&r.y===0&&r.w===r.NW&&r.h===r.NH))return false;
-      const f={x0:r.x/r.NW,y0:r.y/r.NH,x1:(r.x+r.w)/r.NW,y1:(r.y+r.h)/r.NH};
-      const bake=(src,asPng)=>{const W=src.naturalWidth||src.width,H=src.naturalHeight||src.height,sx=Math.round(f.x0*W),sy=Math.round(f.y0*H),sw=Math.max(1,Math.round((f.x1-f.x0)*W)),sh=Math.max(1,Math.round((f.y1-f.y0)*H));
-        const c=document.createElement('canvas');c.width=sw;c.height=sh;const x=c.getContext('2d');if(!asPng){x.fillStyle='#fff';x.fillRect(0,0,sw,sh);}x.drawImage(src,sx,sy,sw,sh,0,0,sw,sh);
-        const u=asPng?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.92);c.width=c.height=1;return u;};
-      try{
-        const png=!!a._processed||alphaOf(a.img),durl=bake(a.img,png),el=await loadUrl(durl);
-        let orig=null;if(a._orig){const oi=await loadUrl(a._orig);orig=bake(oi,/^data:image\/png/i.test(a._orig));}
-        /* giữ nguyên vị trí phần còn lại: tâm vùng cắt (toạ độ cục bộ) xoay quanh tâm cũ theo góc xoay của ảnh con */
-        const cx=a.x+a.w/2,cy=a.y+a.h/2,dx=a.x+a.w*(f.x0+f.x1)/2-cx,dy=a.y+a.h*(f.y0+f.y1)/2-cy,rad=(a.rot||0)*Math.PI/180;
-        const pcx=cx+dx*Math.cos(rad)-dy*Math.sin(rad),pcy=cy+dx*Math.sin(rad)+dy*Math.cos(rad);
-        a.w*=(f.x1-f.x0);a.h*=(f.y1-f.y0);a.x=pcx-a.w/2;a.y=pcy-a.h/2;
-        a.img=el;if(orig)a._orig=orig;if(a._processed)a._processed=durl;a._srcFile=null;
-        peRender();const m=pe$('peMsg');if(m)m.textContent=tr('Đã cắt ảnh.');return true;
-      }catch(e){console.error(e);alert(tr('Không đọc được ảnh này. Hãy dùng PNG/JPG.'));return false;}
-    };
-    try{
-      const rb=$('peRot');
-      if(rb&&!$('peCrop')){const b=document.createElement('button');b.className='sm';b.id='peCrop';b.type='button';b.textContent='✂ '+tr('Cắt ảnh');
-        rb.insertAdjacentElement('afterend',b);b.addEventListener('click',()=>G.easyCropLayer());setInterval(()=>{b.textContent='✂ '+tr('Cắt ảnh');},2500);}
-    }catch(_){}
     /* Back của Android: đang ở màn cắt → huỷ */
     const pb=G.easyHandleBack;
     G.easyHandleBack=function(){if(G.__epCropBack){G.__epCropBack();return true;}const og=$('oxGuide');if(og){og.remove();document.body.classList.remove('oxGuideOn');return true;}   /* hướng dẫn Excel đang mở → Back đóng nó trước */return pb?pb.apply(this,arguments):false;};
@@ -310,6 +282,8 @@
         ['Bạn đã sửa dữ liệu, nhưng EasyPDF không tính lại công thức. Giá trị công thức trong bảng và trong PDF xuất ra có thể là giá trị cũ. Hãy mở file bằng Excel để tính lại.','You edited the data, but EasyPDF does not recalculate formulas. Formula values on screen and in an exported PDF may be old. Open the file in Excel to recalculate.','Anda mengubah data, tetapi EasyPDF tidak menghitung ulang rumus. Nilai rumus di layar dan di PDF hasil ekspor bisa lama. Buka file di Excel untuk menghitung ulang.','데이터를 수정했지만 EasyPDF는 수식을 다시 계산하지 않습니다. 화면과 내보낸 PDF의 수식 값이 이전 값일 수 있습니다. Excel에서 열어 다시 계산하세요.','データを編集しましたが、EasyPDFは数式を再計算しません。画面や出力PDFの数式の値は古い可能性があります。Excelで開いて再計算してください。','你编辑了数据，但 EasyPDF 不会重新计算公式。屏幕和导出 PDF 中的公式值可能是旧值。请用 Excel 打开重新计算。','Na-edit mo ang data, pero hindi nire-recalculate ng EasyPDF ang mga formula. Maaaring luma ang mga value ng formula sa screen at sa na-export na PDF. Buksan sa Excel para i-recalculate.','आपने डेटा बदला, लेकिन EasyPDF सूत्रों को दोबारा नहीं गिनता। स्क्रीन और निर्यात PDF में सूत्र के मान पुराने हो सकते हैं। दोबारा गिनने के लिए Excel में खोलें।','Você editou os dados, mas o EasyPDF não recalcula fórmulas. Os valores das fórmulas na tela e no PDF exportado podem estar desatualizados. Abra no Excel para recalcular.'],
         ['Giá trị không hợp lệ. Nhập số dương, ví dụ 7825 hoặc 7825,5.','Invalid value. Enter a positive number, e.g. 7825 or 7825.5.','Nilai tidak valid. Masukkan angka positif, mis. 7825 atau 7825,5.','잘못된 값입니다. 7825 또는 7825.5 같은 양수를 입력하세요.','無効な値です。7825 や 7825.5 のような正の数を入力してください。','数值无效。请输入正数，例如 7825 或 7825.5。','Hindi wasto ang value. Maglagay ng positibong numero, hal. 7825 o 7825.5.','अमान्य मान। धनात्मक संख्या दर्ज करें, जैसे 7825 या 7825.5।','Valor inválido. Digite um número positivo, ex.: 7825 ou 7825,5.'],
         ['Chỉ hiệu chuẩn trang này?\n(OK = chỉ trang này · Hủy = áp dụng cho TẤT CẢ các trang cùng tỉ lệ)','Calibrate this page only?\n(OK = this page only · Cancel = apply to ALL pages with the same scale)','Kalibrasi halaman ini saja?\n(OK = hanya halaman ini · Batal = terapkan ke SEMUA halaman dengan skala sama)','이 페이지만 보정할까요?\n(확인 = 이 페이지만 · 취소 = 같은 축척의 모든 페이지에 적용)','このページだけ校正しますか？\n(OK = このページのみ · キャンセル = 同じ縮尺のすべてのページに適用)','仅校准此页？\n(确定 = 仅此页 · 取消 = 应用于所有相同比例的页面)','I-calibrate lang ba ang pahinang ito?\n(OK = pahinang ito lang · Kanselahin = ilapat sa LAHAT ng pahina na may parehong scale)','केवल इसी पृष्ठ को कैलिब्रेट करें?\n(ठीक = केवल यह पृष्ठ · रद्द = समान पैमाने वाले सभी पृष्ठों पर लागू)','Calibrar apenas esta página?\n(OK = só esta página · Cancelar = aplicar a TODAS as páginas com a mesma escala)']
+        ['PDF, mô hình 3D, bản vẽ CAD','PDF, 3D models, CAD drawings','PDF, model 3D, gambar CAD','PDF, 3D 모델, CAD 도면','PDF・3Dモデル・CAD図面','PDF、3D 模型、CAD 图纸','PDF, 3D model, CAD drawing','PDF, 3D मॉडल, CAD ड्रॉइंग','PDF, modelos 3D, desenhos CAD'],
+        ['Mở PDF, mô hình 3D và bản vẽ CAD. Chạm vào tệp trong máy rồi chọn Easy PDF cũng mở được ngay.','Open PDFs, 3D models and CAD drawings. Tapping a file on your phone and choosing Easy PDF works too.','Buka PDF, model 3D, dan gambar CAD. Mengetuk file di ponsel lalu memilih Easy PDF juga bisa.','PDF, 3D 모델, CAD 도면을 엽니다. 휴대폰에서 파일을 탭하고 Easy PDF를 선택해도 바로 열립니다.','PDF・3Dモデル・CAD図面を開けます。スマホでファイルをタップして Easy PDF を選んでも開けます。','可打开 PDF、3D 模型和 CAD 图纸。在手机上点按文件并选择 Easy PDF 也能直接打开。','Buksan ang PDF, 3D model at CAD drawing. Puwede ring i-tap ang file sa phone at piliin ang Easy PDF.','PDF, 3D मॉडल और CAD ड्रॉइंग खोलें। फ़ोन में फ़ाइल पर टैप करके Easy PDF चुनने से भी खुल जाती है।','Abra PDFs, modelos 3D e desenhos CAD. Tocar em um arquivo no celular e escolher o Easy PDF também funciona.'],
       ];
       const QL=['en','id','ko','ja','zh-CN','fil','hi','pt'];
       TR.forEach(r=>{const o={};QL.forEach((l,i)=>{o[l]=r[i+1];});I18N[r[0]]=Object.assign(I18N[r[0]]||{},o);if(typeof I18N_HI!=='undefined')I18N_HI[r[0]]=r[7];if(typeof I18N_PT!=='undefined')I18N_PT[r[0]]=r[8];});

@@ -1,4 +1,7 @@
 
+  /* Trình xem/sửa ảnh đã gỡ: giữ hàm rỗng cho lớp Back dùng chung bên dưới. */
+  function pe$(id){return document.getElementById(id);}
+  function peBack(){}
   /* ================= v2.48 Android Back contract =================
      Native gọi easyHandleBack(); true = HTML đã tiêu thụ Back, false = Android được phép thoát app.
      easyBackInterceptNeeded() cho phép native chủ động bật/tắt OnBackPressedCallback. */

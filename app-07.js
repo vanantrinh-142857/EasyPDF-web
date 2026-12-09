@@ -1,7 +1,6 @@
   /* ===== mở / kéo thả file ===== */
   $('btnOpen').onclick=openViaPicker;
   $('btnBrowse').onclick=e=>{e.stopPropagation();window.__easyHomeAction='';openViaPicker();};
-  $('btnPhotoHome').onclick=e=>{e.stopPropagation();if(typeof photoOpenEditor==='function')photoOpenEditor();};
   /* v3.26: Gộp file + Tách trang gộp vào MỘT ô ở màn hình chính → hộp chọn nhỏ (dựng lại mỗi lần mở để theo ngôn ngữ hiện tại) */
   const easyMergeSplitPick=()=>{
     let o=$('mgPick');
@@ -36,9 +35,6 @@
     if(pdf){Promise.resolve(openAny(pdf)).catch(err=>{console.error(err);alert(T('Không mở được tệp: ')+(err&&err.message||err));});return;}   /* loadFile tự đặt lại fileHandle khi mở thành công */
     const imgs=files.filter(isImg);
     if(imgs.length){
-      if(!pdfDoc&&imgs.length>1&&confirm(T('Xem # ảnh này dạng lướt? (Bỏ qua = ghép thành PDF)').replace('#',imgs.length))){
-        galSet(imgs,imgs[0]);photoOpenFile(imgs[0],{mode:'view',keepList:true});return;
-      }
       showTab('merge');addFiles(imgs,selKey);return;
     }
     loadFile(files[0]); // sẽ hiện thông báo định dạng không hỗ trợ

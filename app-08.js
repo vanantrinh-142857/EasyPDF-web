@@ -457,9 +457,7 @@
   const TOUR_KEY='easy_tour_v1';
   const TOUR=[
     {sel:'#btnBrowse', t:'Mở tài liệu',
-     d:'Mở PDF, Word, Excel, PowerPoint và ảnh. Chạm vào tệp trong máy rồi chọn Easy PDF cũng mở được ngay.'},
-    {sel:'#btnPhotoHome', t:'Chỉnh ảnh · chữ ký',
-     d:'Cắt, xoay, ghép ảnh. Chèn ảnh chữ ký hoặc con dấu vào PDF thì nhấn giữ ảnh để xoá nền.'},
+     d:'Mở PDF, mô hình 3D và bản vẽ CAD. Chạm vào tệp trong máy rồi chọn Easy PDF cũng mở được ngay.'},
     {sel:'#btnMergeHome', t:'Gộp, tách & nén',
      d:'Gộp nhiều tệp thành một PDF, tách lấy đúng những trang cần, hoặc nén PDF/ảnh cho nhẹ.'},
     {sel:'#langBtn', t:'Đổi ngôn ngữ',
