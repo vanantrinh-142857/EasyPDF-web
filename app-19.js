@@ -1,5 +1,3 @@
-
-  /* ================= HẾT v3.27 MODULE wmf ================= */
   /* ================= v3.36 MODULE meas — bắt điểm vào hình học vector của PDF khi Hiệu chuẩn/Đo =================
      Lấy đỉnh (đầu mút đoạn, góc, điểm cuối cung) từ danh sách lệnh vẽ của trang (pdf.js getOperatorList), đổi sang toạ độ
      chú thích (khung nhìn tỷ lệ 1 có tính xoay) rồi tra theo lưới. KHÔNG bắt giao điểm/điểm giữa/chữ (chưa làm).
