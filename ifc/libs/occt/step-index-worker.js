@@ -8,7 +8,7 @@
 //   { relay, size }     nhờ bên chính đọc hộ: gửi { type:'read', id, off, len } ← { type:'readReply', id, buf }
 // Thông điệp:
 //   → { type:'open', src }                                    ← { type:'key', key, size } … ← { type:'progress', stage, done, total }
-//   → { type:'plan', opts:{ targetBytes, skipSmall } }        ← { type:'plan', batches, batchSizeMM, batchKinds, rootCount, skipped, bytes, diag }
+//   → { type:'plan', opts:{ targetBytes, skipSmall } }                                       ← { type:'plan', batches, rootCount, skipped, sizeMM, unitMM, frameBytes, mode, … }
 //   → { type:'build', id, ks:[gốc…] }                         ← { type:'step', id, step:Uint8Array }  (chuyển, không chép)
 //   ← { type:'error', err }
 // nạp kèm số phiên bản của chính worker (?v=…): WebView lưu bộ đệm lâu → không kèm thì có thể chạy step-big.js CŨ
@@ -75,6 +75,7 @@ async function fileKey() {
 }
 
 async function open(m) {
+    opts = m.opts || {};
     src = makeReader(m.src); size = src.size;
     post({ type: 'key', key: await fileKey(), size, source: src.kind });
 }
@@ -96,9 +97,9 @@ async function doPlan() {
     // bỏ phần chỉ mục không còn dùng khi dựng mẻ
     ix.typ = null; ix.products = null; ix.unitTexts = null; plan.names = null; plan.roots = null;
     post({
-        type: 'plan', batches: plan.batches, batchSizeMM: plan.batchSizeMM, batchKinds: plan.batchKinds, rootCount: plan.rootCount,
-        skipped: plan.skipped, bytes: Array.from(plan.bytes),
-        diag: { mode, ms: Date.now() - t0, n: ix.n, frameBytes: plan.frameBytes, unitMM: plan.unitMM, sizeMM: Math.round(plan.sizeMM), locality: +plan.locality.ratio.toFixed(3) }
+        type: 'plan', batches: plan.batches, batchSizeMM: plan.batchSizeMM, batchKinds: plan.batchKinds, kindCount: plan.kindCount, rootCount: plan.rootCount, skipped: plan.skipped, skippedBytes: plan.skippedBytes,
+        sizeMM: plan.sizeMM, unitMM: plan.unitMM, frameBytes: plan.frameBytes, mode, n: ix.n, ms: Date.now() - t0,
+        bytes: Array.from(plan.bytes), locality: plan.locality
     });
 }
 
@@ -106,9 +107,9 @@ async function build(m) {
     let step;
     if (ix.u8) step = StepBig.buildBatch(ix, plan, m.ks, null);
     else {
-        const { list, spans } = StepBig.batchSpans(ix, plan, m.ks), data = [];
+        const { spans } = StepBig.batchSpans(ix, plan, m.ks), data = [];
         for (const [a, z] of spans) data.push({ a, u8: await readFull(a, z - a) });
-        step = StepBig.buildBatch(ix, plan, m.ks, data, list);
+        step = StepBig.buildBatch(ix, plan, m.ks, data);
     }
     post({ type: 'step', id: m.id, step }, [step.buffer]);
 }

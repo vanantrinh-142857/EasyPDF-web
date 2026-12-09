@@ -1,4 +1,7 @@
 
+  /* Trình xem/sửa ảnh đã gỡ: giữ hàm rỗng cho lớp Back dùng chung bên dưới. */
+  function pe$(id){return document.getElementById(id);}
+  function peBack(){}
   /* ================= v2.48 Android Back contract =================
      Native gọi easyHandleBack(); true = HTML đã tiêu thụ Back, false = Android được phép thoát app.
      easyBackInterceptNeeded() cho phép native chủ động bật/tắt OnBackPressedCallback. */
@@ -1386,7 +1389,7 @@
     let sheetRows=null;
     async function importSheet(file){
       try{
-        const X=await officeLib('xlsx');let wb;
+        const X=await loadLib('xlsx.js',()=>window.XLSX,null);let wb;   /* nạp lười khi bấm nhập; không tải lúc mở app */
         if(/\.(csv|txt)$/i.test(file.name)){wb=X.read(new TextDecoder('utf-8').decode(await file.arrayBuffer()).replace(/^\uFEFF/,''),{type:'string'});}
         else wb=X.read(await file.arrayBuffer(),{type:'array'});
         const ws=wb.Sheets[wb.SheetNames[0]];

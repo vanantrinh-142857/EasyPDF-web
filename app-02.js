@@ -559,22 +559,8 @@
     if(!window.showOpenFilePicker){easyClickHtmlFileInput();return;}
     try{
       const[hnd]=await showOpenFilePicker({types:[
-        {description:'Tài liệu (PDF, Word, Excel, PowerPoint)',accept:{
-          'application/pdf':['.pdf'],
-          'application/msword':['.doc'],
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document':['.docx'],
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx','.xlsm'],
-          'application/vnd.ms-excel.sheet.binary.macroEnabled.12':['.xlsb'],
-          'application/vnd.openxmlformats-officedocument.presentationml.presentation':['.pptx'],
-          'application/vnd.ms-powerpoint':['.ppt'],
-          'application/vnd.ms-excel':['.xls','.xlt','.xlw'],
-          'text/csv':['.csv'],
-          'text/plain':['.txt'],
-          'image/jpeg':['.jpg','.jpeg'],
-          'image/png':['.png'],
-          'image/webp':['.webp'],
-          'image/gif':['.gif'],
-          'image/bmp':['.bmp']
+        {description:'Tài liệu PDF',accept:{
+          'application/pdf':['.pdf']
         }}]});
       const f=await hnd.getFile();
       await openAny(f,{candidateHandle:isPdf(f)?hnd:null});

@@ -52,10 +52,10 @@ export async function stepBig(source, q, dir, ctx, V) {
     const vi = ctx.vi !== false;
     // ── 1) worker chỉ mục + nguồn ──
     const iw = new Worker(dir + 'step-index-worker.js?v=' + V);
-    const waits = new Map(); let seqId = 0;
+    const waits = new Map(); let seqId = 0, iwErr = null;
     const ask = (msg, type, tr) => new Promise((res, rej) => { const id = ++seqId; waits.set(type + (msg.id = id), { res, rej }); iw.postMessage(msg, tr || []); });
     const once = (type) => new Promise((res, rej) => waits.set(type, { res, rej }));
-    const failAll = (e) => { for (const w of waits.values()) w.rej(e); waits.clear(); };
+    const failAll = (e) => { iwErr = e; for (const w of waits.values()) w.rej(e); waits.clear(); };
     iw.onerror = (ev) => failAll(new Error('index worker: ' + (ev.message || '')));
     iw.onmessage = (ev) => {
         const m = ev.data || {};
@@ -111,8 +111,7 @@ export async function stepBig(source, q, dir, ctx, V) {
     try { plan = await planP; } catch (e) { iw.terminate(); throw e; }
     if (!plan.rootCount) { iw.terminate(); throw new ME('badstep'); }
     acc.skipped = plan.skipped || 0;
-    W.info({ skipped: acc.skipped });
-    try { console.info('STEP kế hoạch:', plan.rootCount, 'khối ·', plan.batches.length, 'mẻ ·', JSON.stringify(plan.diag || {})); } catch (e) {}
+    W.info({ skipped: acc.skipped, roots: plan.rootCount });
     // dung sai từng mẻ: tuyệt đối = min(tỉ lệ × cỡ chi tiết lớn nhất của mẻ, trần), không nhỏ hơn 0,005 mm.
     // Không rõ đơn vị/cỡ → theo hộp bao của mẻ như cũ.
     // Ngân sách tam giác: sau mỗi mẻ ước tính tổng = tam giác đã có / byte hình đã dựng × tổng byte hình;
@@ -153,13 +152,6 @@ export async function stepBig(source, q, dir, ctx, V) {
     const heapMax = () => (T && T.heapMax) || (ctx.phone && P > 1 ? 450 * MB : HEAP_MAX);
     let calls = 0, spawns = 0;
     const slots = [];
-    // biên dịch wasm OpenCascade MỘT lần, mọi worker dùng lại (mỗi worker mới chỉ tạo instance: vài ms thay vì biên dịch lại)
-    let wasmMod = null;
-    try {
-        const wurl = dir + 'occt-import-js.wasm?v=' + V;
-        try { wasmMod = await WebAssembly.compileStreaming(fetch(wurl)); } // cần MIME application/wasm
-        catch (e) { wasmMod = await WebAssembly.compile(await (await fetch(wurl)).arrayBuffer()); }
-    } catch (e) { wasmMod = null; console.warn('STEP: không biên dịch trước được wasm — mỗi worker tự nạp', e); }
     const mk = (sl) => {
         if (sl.w) try { sl.w.terminate(); } catch (e) {}
         sl.w = new Worker(dir + 'step-worker.js?v=' + V); spawns++;
@@ -169,7 +161,7 @@ export async function stepBig(source, q, dir, ctx, V) {
     const meshOn = (sl, step, params, kind) => new Promise((res) => {
         calls++;
         if (T && T.oom && T.oom(calls)) { res({ ok: false, oom: true, err: 'test' }); return; }
-        sl.res = res; sl.w.postMessage({ type: 'mesh', id: 1, step, params, merge, kind, mod: wasmMod }, [step.buffer]);
+        sl.res = res; sl.w.postMessage({ type: 'mesh', id: 1, step, params, merge, kind }, [step.buffer]);
     });
     let stopped = false, over = false;
     const finish = async (partial, oom) => {
@@ -243,7 +235,7 @@ export async function stepBig(source, q, dir, ctx, V) {
     await finish(partial, oom);
     if (!acc.meshes.length) throw new ME(stopped ? 'cancel' : 'badstep');
     finishTree(acc.root);
-    acc.loosen = loosen;
+    acc.loosen = loosen; acc.kindCount = plan.kindCount || null;
     if (T) acc._stat = { calls, spawns, loosen, workers: slots.length, P };
     return acc;
 }

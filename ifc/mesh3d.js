@@ -173,7 +173,7 @@ async function readStep(buffer, base, opts, ctx) {
 // kết quả occt { root, meshes } → dạng trung gian (dùng chung cho đường một lượt và đường theo mẻ)
 // Màu theo LOẠI chi tiết (opts.stepKind): 1 bu lông/ốc/vít · 2 khí nén/xi lanh/van · 3 khung/giá/tấm · 4 điện/động cơ/bơm.
 // Loại 0 (chưa phân loại) giữ màu gốc trong tệp. Màu chọn khác vàng (vàng là màu tô khi chọn).
-const STEP_KIND_COLOR = [null, [0.91, 0.35, 0.05], [0.18, 0.70, 0.27], [0.30, 0.55, 0.96], [0.61, 0.36, 0.90]];
+export const STEP_KIND_COLOR = [null, [0.91, 0.35, 0.05], [0.18, 0.70, 0.27], [0.30, 0.55, 0.96], [0.61, 0.36, 0.90]];
 function stepToIr(r, base, THREE, ctx, opts) {
     const I = new THREE.Matrix4(), byKind = !!(opts && opts.stepKind), kindStat = [0, 0, 0, 0, 0];
     const geoms = r.meshes.map((m) => {

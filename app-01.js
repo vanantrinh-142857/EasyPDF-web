@@ -1,5 +1,5 @@
 
-  pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.js?v=347';
+  /* v4.3.4: workerSrc của pdf.js được đặt trong khối nạp lười ở index.html (chạm pdfjsLib ở đây sẽ nạp thư viện ngay lúc mở app) */
   const $=id=>document.getElementById(id);
   /* v2.48 SafeStorage: storage có thể bị chặn (file://, privacy mode, WebView policy).
      Mọi truy cập persistent storage phải đi qua lớp này để bootstrap không thể chết giữa chừng. */
@@ -73,7 +73,15 @@
       });
     });
   }
+  /* v4.3.4: lúc khởi động mỗi module gọi i18nApply (10–14 lần, mỗi lần duyệt cả cây giao diện). Trong lúc nạp chỉ đánh dấu,
+     app-19 (module cuối) gọi __i18nBootEnd để dịch ĐÚNG MỘT lần. Sau đó i18nApply chạy ngay như cũ. */
+  window.__i18nBoot=true;window.__i18nPend=false;
+  window.__i18nBootEnd=function(){window.__i18nBoot=false;if(window.__i18nPend){window.__i18nPend=false;i18nApplyNow();}};
   function i18nApply(){
+    if(window.__i18nBoot){window.__i18nPend=true;return;}
+    i18nApplyNow();
+  }
+  function i18nApplyNow(){
     if(i18nBusy)return;i18nBusy=true;
     /* Tạm ngắt bộ theo dõi trong lúc ghi: nếu không, chính thay đổi do hàm này
        tạo ra sẽ kích hoạt lại nó -> vòng lặp vô tận, máy nóng và hao pin. */

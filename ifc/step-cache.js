@@ -1,7 +1,7 @@
 // Easy PDF 4.3 — BỘ ĐỆM STEP LỚN theo MẺ (IndexedDB 'easy-step-cache2').
 // Mỗi mẻ dựng xong được ghi ngay thành một bản ghi riêng → app bị Android tắt giữa chừng thì lần mở sau CHẠY TIẾP
 // từ chỗ dừng; mở lại tệp đã dựng đủ thì nạp thẳng (không dựng lại). Không còn ghi một khối 400 MB lúc RAM đang đỉnh.
-//   meta[key] = { key, sig, seqs, bytes, done, full, skipped, t }   ·   b[key#seq] = { ks, root, meshes }
+//   meta[key] = { key, sig, seqs, roots, bytes, done, full, t }   ·   b[key#seq] = { ks, root, meshes }
 const DB = 'easy-step-cache2', OLD_DB = 'easy-step-cache';
 let dbP = null;
 function db() {
@@ -15,7 +15,7 @@ function db() {
     return dbP;
 }
 const req = (q) => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-const range = (key) => IDBKeyRange.bound(key + '#', key + '#\uffff'); // mọi bản ghi mẻ của một mô hình
+const range = (key) => IDBKeyRange.bound(key + '#', key + '#￿');
 const done = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
 
 // Đọc bộ đệm của key; sig khác (đổi độ mịn / lọc) → coi như không có. onRec(rec) gọi theo đúng thứ tự mẻ.
@@ -75,7 +75,8 @@ export function writer(key, sig, info) {
             chain = chain.then(async () => { if (dead || !meta) return; if (ok && !meta.full) { meta.done = true; await this.saveMeta(); } }).catch(() => {});
             return chain;
         },
-        info(o) { chain = chain.then(() => { if (meta) Object.assign(meta, o); }); }
+        info(o) { chain = chain.then(() => { if (meta) Object.assign(meta, o); }); },
+        flush() { return chain; }
     };
 }
 
@@ -90,3 +91,4 @@ export async function prune(keepKey, keep) {
     for (const m of drop) { tx.objectStore('b').delete(range(m.key)); tx.objectStore('meta').delete(m.key); }
     await done(tx);
 }
+export async function clearAll() { try { const d = await db(); const tx = d.transaction(['b', 'meta'], 'readwrite'); tx.objectStore('b').clear(); tx.objectStore('meta').clear(); await done(tx); } catch (e) {} }
