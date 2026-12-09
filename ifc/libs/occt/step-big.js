@@ -318,7 +318,7 @@
             frame: fb, plainLen, touched, tpos, frameBytes, header: ix.header,
             batches, diag, unitMM, sizeMM: unitMM ? diag * unitMM : 0,
             batchSizeMM: batchDiag.map((d) => (unitMM ? d * unitMM : 0)), // cỡ chi tiết lớn nhất của từng mẻ (mm)
-            batchKinds,
+            batchKinds, kinds, kindCount: [0, 1, 2, 3, 4].map((x) => { let c = 0; for (let k = 1; k <= R; k++) if (kinds[k] === x) c++; return c; }),
             locality: { readBytes, geoBytes, spans, ratio: geoBytes ? readBytes / geoBytes : 1 }
         };
     }
@@ -415,9 +415,8 @@
         if (ks.length > 1) list.sort(); // chỉ số tăng = offset tăng
         return list;
     }
-    // data: [{ a, u8 }] (byte đọc theo batchSpans) hoặc null nếu có cả tệp u8 trong ix.u8;
-    // list: danh sách thực thể của mẻ batchSpans đã lập (truyền lại để khỏi lập + sắp xếp lần nữa)
-    function buildBatch(ix, plan, ks, data, list) {
+    // data: [{ a, u8 }] (byte đọc theo batchSpans) hoặc null nếu có cả tệp u8 trong ix.u8
+    function buildBatch(ix, plan, ks, data) {
         const { off, r0, refs } = ix, { grp, touched, tpos, frame, plainLen } = plan;
         const inB = new Uint8Array(plan.rootCount + 1); for (const k of ks) inB[k] = 1;
         const tn = touched.length, goneT = new Uint8Array(tn);
@@ -444,7 +443,7 @@
         for (let j = 0; j < tn; j++) { if (goneT[j]) continue; parts.push(texts.has(j) ? enc(texts.get(j) + '\n') : frame.subarray(tpos[j], tpos[j + 1])); }
         parts.push(enc('\n'));
         if (data) {
-            list = list || batchMembers(ix, plan, ks); let di = 0;
+            const list = batchMembers(ix, plan, ks); let di = 0;
             for (const e of list) {
                 const s = off[e], t = endOf(ix, e);
                 while (di < data.length && data[di].a + data[di].u8.length < t) di++;
@@ -452,7 +451,7 @@
             }
         } else {
             const u8 = ix.u8;
-            list = list || batchMembers(ix, plan, ks);
+            const list = batchMembers(ix, plan, ks);
             let i = 0;
             while (i < list.length) { let j = i; while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++; parts.push(u8.subarray(off[list[i]], endOf(ix, list[j]))); i = j + 1; }
         }
@@ -493,7 +492,7 @@
             if (c > 32) skipComma = false;
         }
         flush(text.length);
-        return o.join('').trimEnd(); // (không dùng /\s+$/: chuỗi dài nhiều khoảng trắng → chạy theo bình phương độ dài)
+        return o.join('').replace(/\s+$/, '');
     }
 
     // Bu lông, đai ốc, vít, vòng đệm, đinh tán, chốt… (tên sản phẩm)
@@ -513,6 +512,6 @@
     ];
     const kindOf = (name) => { const s = String(name || ''); if (!s) return 0; for (let k = 1; k < KIND_RE.length; k++) if (KIND_RE[k].test(s)) return k; return 0; };
 
-    const api = { indexStep, planBatches, batchSpans, buildBatch, isSmallPartName, kindOf, KIND_NAMES };
+    const api = { indexStep, planBatches, batchSpans, buildBatch, isSmallPartName, kindOf, KIND_NAMES, ROOT_TYPES, _rewrite: rewrite };
     if (typeof module !== 'undefined' && module.exports) module.exports = api; else G.StepBig = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -8,18 +8,7 @@
 const VQ = self.location && self.location.search ? self.location.search : '';
 importScripts('occt-import-js.js' + VQ, 'step-big.js' + VQ); // step-big.js: StepBig.kindOf (phân loại theo tên)
 let occt = null;
-// mod: WebAssembly.Module bên chính đã biên dịch MỘT lần → tạo instance ngay (vài ms), khỏi biên dịch lại 7,6 MB wasm
-// ở mỗi worker mới. Không có / lỗi → tự nạp như cũ.
-const getOcct = async (mod) => {
-    if (occt) return occt;
-    if (mod) {
-        try {
-            occt = await occtimportjs({ locateFile: (p) => p, instantiateWasm: (imports, ok) => { WebAssembly.instantiate(mod, imports).then((inst) => ok(inst, mod)); return {}; } });
-            return occt;
-        } catch (e) { occt = null; }
-    }
-    return (occt = await occtimportjs({ locateFile: (p) => p + VQ }));
-};
+const getOcct = async () => occt || (occt = await occtimportjs({ locateFile: (p) => p }));
 const heapBytes = () => { try { return (occt && occt.HEAP8 && occt.HEAP8.buffer.byteLength) || 0; } catch (e) { return 0; } };
 const pack = (r) => {
     const tr = [];
@@ -44,7 +33,7 @@ onmessage = async (ev) => {
 };
 async function mesh(d) {
     let r = null;
-    try { await getOcct(d.mod); }
+    try { await getOcct(); }
     catch (e) { postMessage({ type: 'mesh', id: d.id, ok: false, oom: true, err: 'init: ' + String((e && e.message) || e).slice(0, 160) }); return; }
     try { r = occt.ReadStepFile(d.step, d.params || null); }
     catch (e) { occt = null; postMessage({ type: 'mesh', id: d.id, ok: false, oom: true, err: String((e && e.message) || e).slice(0, 160) }); return; } // sau abort wasm không dùng lại được

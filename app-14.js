@@ -1388,3 +1388,108 @@
     setInterval(syncHide,300);document.addEventListener('click',()=>setTimeout(syncHide,0),true);syncHide();
     G.easyCalcUi={open:openPanel,close:closePanel,key,press:(k)=>{const b=body.querySelector('[data-k="'+k+'"]');if(b)press(b);},state:()=>S,showRing,hideRing};
   })(typeof window!=='undefined'?window:globalThis);
+  /* ================= v4.3.2: MODULE xlfast — MỞ EXCEL NHANH =================
+     Tệp xuất từ Google Sheets / LibreOffice hay khai báo hàng chục nghìn ô RỖNG chỉ mang định dạng (1.000 dòng × 26 cột mỗi sheet).
+     SheetJS tạo một đối tượng cho từng ô đó ở MỌI sheet, bảng HTML vẽ hết chúng → điện thoại mở file mất hàng chục giây.
+     Module này (chỉ .xlsx/.xlsm/.xltx/.xltm ≤ 25 MB):
+       1) bỏ các ô KHÔNG có giá trị/công thức khỏi bản XML đưa cho SheetJS (chỉ khi bỏ được nhiều) → đọc nhanh hơn nhiều lần
+       2) tính VÙNG DÙNG THẬT từng sheet: ô có giá trị, ô có nền/viền, ô gộp, ảnh/hình vẽ → oxShowSheet chỉ dựng vùng này
+       3) giữ gói zip đã giải nén + XML sheet đã bỏ các dòng trống ở cuối cho kiểu "Bản gốc" (khỏi giải nén và phân tích lại)
+     Tệp gốc KHÔNG đổi: lưu vẫn vá trên tệp gốc (oxPatchOriginalXlsx).
+     API: easyXlFast.prep(u8,file) → {u8, ext:{tên sheet: {r,c} | null}} | null · easyXlFast.zip(file) · easyXlFast.sheetXml(file,path) */
+  (function(G){
+    'use strict';
+    const MAXF=25*1024*1024,MIN_STRIP=0.3,PAD_R=3,EMU=9525;
+    const P='(?:[A-Za-z_][\\w.-]*:)?';
+    let last=null;   // {file, zip, xml:{path: XML đã bỏ dòng trống cuối}}
+    const ent=s=>String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+    const RA={};const att=(a,n)=>{const re=RA[n]||(RA[n]=new RegExp('(?:^|\\s)'+n+'="([^"]*)"'));const m=re.exec(a);return m?m[1]:null;};
+    function cellRC(ref){const m=/^\$?([A-Z]{1,3})\$?(\d+)$/.exec(ref||'');if(!m)return null;let c=0;for(let i=0;i<m[1].length;i++)c=c*26+m[1].charCodeAt(i)-64;return {r:+m[2]-1,c:c-1};}
+    function relsOf(s,base){
+      const out={},dir=base.slice(0,base.lastIndexOf('/')+1);
+      (s.match(new RegExp('<'+P+'Relationship\\s[^>]*>','g'))||[]).forEach(t=>{
+        const id=att(t,'Id'),tg=att(t,'Target');if(!id||!tg)return;
+        let p=tg[0]==='/'?tg.slice(1):dir+tg;const parts=[];p.split('/').forEach(x=>{if(x==='..')parts.pop();else if(x&&x!=='.')parts.push(x);});
+        out[id]={target:parts.join('/'),type:att(t,'Type')||''};});
+      return out;
+    }
+    const relsPath=p=>{const i=p.lastIndexOf('/');return p.slice(0,i+1)+'_rels/'+p.slice(i+1)+'.rels';};
+    /* kiểu ô "nhìn thấy được" khi ô rỗng: nền (không phải trắng) hoặc có viền */
+    function visibleXf(st){
+      const sec=n=>{const m=new RegExp('<'+P+n+'\\b[^>]*>([\\s\\S]*?)</'+P+n+'>').exec(st);return m?m[1]:'';};
+      const items=(s,n)=>s.match(new RegExp('<'+P+n+'\\b(?:[^>]*\\/>|[^>]*>[\\s\\S]*?</'+P+n+'>)','g'))||[];
+      const fillVis=items(sec('fills'),'fill').map(f=>{const pt=/patternType="([^"]+)"/.exec(f);if(!pt||pt[1]==='none')return /gradientFill/.test(f);
+        const fg=/<(?:\w+:)?fgColor\s([^>]*)\/?>/.exec(f),a=fg?fg[1]:'';
+        if(pt[1]==='solid'&&(/rgb="(?:FF)?FFFFFF"/i.test(a)||(/theme="0"/.test(a)&&!/tint=/.test(a))))return false;   // nền trắng = như không tô
+        return true;});
+      const bdVis=items(sec('borders'),'border').map(b=>/\sstyle="(?!none")/.test(b));
+      return items(sec('cellXfs'),'xf').map(x=>{const fi=+(att(x,'fillId')||0),bi=+(att(x,'borderId')||0);return !!(fillVis[fi]||bdVis[bi]);});
+    }
+    /* phạm vi ảnh/hình vẽ (ước lượng theo cỡ ô mặc định khi neo một ô) */
+    function drawExt(s){
+      let r=-1,c=-1;const up=(rr,cc)=>{if(rr>r)r=rr;if(cc>c)c=cc;};
+      const num=(t,n)=>{const m=new RegExp('<'+P+n+'>\\s*(\\d+)\\s*</'+P+n+'>').exec(t);return m?+m[1]:0;};
+      (s.match(new RegExp('<'+P+'(twoCellAnchor|oneCellAnchor|absoluteAnchor)\\b[\\s\\S]*?</'+P+'\\1>','g'))||[]).forEach(a=>{
+        const to=new RegExp('<'+P+'to>([\\s\\S]*?)</'+P+'to>').exec(a),fr=new RegExp('<'+P+'from>([\\s\\S]*?)</'+P+'from>').exec(a),ex=new RegExp('<'+P+'ext\\s[^>]*cx="(\\d+)"[^>]*cy="(\\d+)"').exec(a);
+        if(to){up(num(to[1],'row'),num(to[1],'col'));return;}
+        const r0=fr?num(fr[1],'row'):0,c0=fr?num(fr[1],'col'):0;
+        if(ex)up(r0+Math.ceil(+ex[2]/EMU/20),c0+Math.ceil(+ex[1]/EMU/64));else up(r0,c0);
+      });
+      return r<0?null:{r,c};
+    }
+    /* Giải nén bằng bộ zip có sẵn của SheetJS (đồng bộ, nhanh) thay cho JSZip (chia nhỏ theo nhịp → chậm hơn nhiều lần).
+       Bọc lại thành giao diện kiểu JSZip — file(p).async('string'|'uint8array') — cho kiểu "Bản gốc" dùng chung. */
+    const dec=new TextDecoder(),enc=new TextEncoder();
+    function zipOf(X,cfb){
+      const ent=p=>X.CFB.find(cfb,'/'+p);
+      return {cfb,ent,file:p=>{const e=ent(p);if(!e||!e.content)return null;
+        return {async:t=>Promise.resolve(t==='string'?dec.decode(e.content):(e.content instanceof Uint8Array?e.content:new Uint8Array(e.content)))};}};
+    }
+    async function prep(u8,file){
+      last=null;const X=G.XLSX;
+      if(!u8||u8.length>MAXF||u8[0]!==0x50||u8[1]!==0x4B||!X||!X.CFB)return null;
+      const zip=zipOf(X,X.CFB.read(u8,{type:'array'})),wf=zip.file('xl/workbook.xml');if(!wf)return null;   // .xlsb (workbook.bin) → để như cũ
+      const wbx=await wf.async('string'),wrf=zip.file(relsPath('xl/workbook.xml')),rels=wrf?relsOf(await wrf.async('string'),'xl/workbook.xml'):{};
+      const stf=zip.file('xl/styles.xml'),vis=stf?visibleXf(await stf.async('string')):[];
+      const ext={},strip={},xml={};let total=0,removed=0;
+      const reC=new RegExp('<('+P+')c\\s([^>]*?)(?:\\/>|>([\\s\\S]*?)</\\1c>)','g'),reM=new RegExp('<'+P+'mergeCell\\s[^>]*ref="([^"]+)"','g');
+      const reRow=new RegExp('<('+P+')row\\b([^>]*?)(?:\\/>|>[\\s\\S]*?</\\1row>)','g');
+      for(const t of wbx.match(new RegExp('<'+P+'sheet\\s[^>]*>','g'))||[]){
+        const name=ent(att(t,'name')||''),rid=(/\sr:id="([^"]+)"/.exec(t)||/\s[\w]+:id="([^"]+)"/.exec(t)||[])[1],rel=rid&&rels[rid];
+        if(!name||!rel||!/worksheet/i.test(rel.type))continue;
+        const f=zip.file(rel.target);if(!f)continue;
+        const ee=zip.ent(rel.target);if(ee&&ee.content&&ee.content.length>60e6){last=null;return null;}   // XML sheet khổng lồ → để đường cũ lo, không phân tích thêm
+        const s=await f.async('string');total+=s.length;
+        let r=-1,c=-1;const up=p=>{if(p){if(p.r>r)r=p.r;if(p.c>c)c=p.c;}};
+        const out=s.replace(reC,(m,pf,a,body)=>{
+          const val=body!==undefined&&/<(?:\w+:)?(?:v|f|is)[\s>]/.test(body);
+          if(val){up(cellRC(att(a,'r')));return m;}
+          const st=+(att(a,'s')||0);if(vis[st])up(cellRC(att(a,'r')));
+          return '';
+        });
+        let mm;reM.lastIndex=0;while((mm=reM.exec(s)))up(cellRC(mm[1].split(':').pop()));
+        const rf=zip.file(relsPath(rel.target));
+        if(rf){const sr=relsOf(await rf.async('string'),rel.target);for(const k in sr){if(!/\/drawing$/.test(sr[k].type))continue;const de=zip.ent(sr[k].target);if(de&&de.content&&de.content.length<8e6)up(drawExt(dec.decode(de.content)));}}   // hình vẽ quá lớn (hàng chục MB XML) → bỏ qua, khỏi treo
+        ext[name]=r<0?null:{r,c};
+        if(s.length-out.length>s.length*MIN_STRIP){strip[rel.target]=out;removed+=s.length-out.length;}
+        /* "Bản gốc": bỏ các DÒNG nằm hẳn dưới vùng dùng thật (chỉ khi dòng nào cũng ghi số r) */
+        const keep=(r<0?30:r+PAD_R)+3;let ok=true;
+        const cut=s.replace(reRow,(m,pf,a)=>{const n=att(a,'r');if(n===null){ok=false;return m;}return +n>keep?'':m;});
+        if(ok&&cut.length<s.length)xml[rel.target]=cut;
+      }
+      last={file,zip,xml};
+      let outU8=u8;
+      if(removed>total*MIN_STRIP){   // đáng làm: gói lại (không nén) cho SheetJS, rồi trả nội dung gốc cho kiểu "Bản gốc"
+        const orig=[];
+        for(const p in strip){const e=zip.ent(p);if(!e)continue;orig.push([e,e.content,e.size]);e.content=enc.encode(strip[p]);e.size=e.content.length;}
+        try{const o=X.CFB.write(zip.cfb,{fileType:'zip',type:'array',compression:false});outU8=o instanceof Uint8Array?o:new Uint8Array(o);}
+        finally{orig.forEach(([e,c,s])=>{e.content=c;e.size=s;});}
+      }
+      return {u8:outU8,ext};
+    }
+    G.easyXlFast={prep,
+      zip:file=>last&&last.file===file?last.zip:null,
+      sheetXml:(file,p)=>last&&last.file===file&&last.xml[p]!==undefined?last.xml[p]:null,
+      reset:()=>{last=null;}};
+  })(typeof window!=='undefined'?window:globalThis);
+  /* ================= HẾT v4.3.2 MODULE xlfast ================= */
